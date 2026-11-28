@@ -16,7 +16,7 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
 </script>
-<script src="./materiales.js?v=15"></script><script src="./distribucion.js?v=173"></script>
+<script src="./materiales.js?v=15"></script><script src="./distribucion.js?v=174"></script>
 <script>
 /* Three.js
 The MIT License
@@ -4611,12 +4611,12 @@ function render(){
     const copy=textNode('button','Copiar enlace para dirección','button small');copy.type='button';
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(url.href);copy.textContent='¡Enlace copiado!';toast('Enlace general de dirección copiado');setTimeout(()=>copy.textContent='Copiar enlace para dirección',1600)}catch{prompt('Copia el enlace general de dirección',url.href)}};
     const link=textNode('a','Probar acceso de dirección','button secondary small');link.id='distributionNav';link.href=url.href;link.target='_blank';link.rel='noopener';
-    const provision=textNode('button','Configurar enlace privado Dirección · R173','button small');provision.type='button';
+    const provision=textNode('button','Configurar enlace privado Dirección · R174','button small');provision.type='button';
     provision.onclick=async()=>{if(!confirm('Crear un nuevo enlace privado invalida el anterior. ¿Continuar?'))return;try{const privateUrl=await FusionDistribution.newDirectionLink();const saved=await navigator.clipboard.writeText(privateUrl).then(()=>true).catch(()=>false);if(!saved)prompt('Guarda el nuevo enlace privado de Dirección',privateUrl);else alert('Enlace privado copiado. Guárdalo antes de activar el nuevo sistema.');if(confirm('¿Activar ahora los permisos de servidor y migrar los accesos existentes? El enlace antiguo de Dirección dejará de funcionar.')){await FusionDistribution.activatePermissions();toast('Permisos de servidor activados');}link.href=privateUrl;copy.onclick=async()=>{try{await navigator.clipboard.writeText(privateUrl);toast('Enlace privado copiado')}catch{prompt('Enlace privado',privateUrl)}}}catch(e){toast(e.message,true)}};
     const revoke=textNode('button','Invalidar enlace de Dirección','button secondary small');revoke.onclick=async()=>{if(!confirm('¿Invalidar el enlace permanente de Dirección en todos los dispositivos?'))return;try{await FusionDistribution.revokeDirectionLink();toast('Enlace invalidado')}catch(e){toast(e.message,true)}};
     const auth=textNode('button','Autorizar Central','button secondary small');auth.onclick=async()=>{try{await FusionDistribution.centralLogin();toast('Central autorizada');render()}catch(e){toast(e.message,true)}};
     panel.append(provision,revoke,auth);
-    const note=textNode('p','Distribución ESKALA R173 · archivos públicos','muted tiny');note.style.flexBasis='100%';
+    const note=textNode('p','Distribución ESKALA R174 · archivos públicos','muted tiny');note.style.flexBasis='100%';
     const workshop=textNode('button','Gestionar taller','button secondary small');workshop.onclick=()=>nav('taller');const terminal=textNode('a','Probar acceso Terminal Taller','button secondary small');const terminalUrl=new URL('tablet-taller.html',location.href);terminalUrl.searchParams.set('adminTablet','1');terminal.href=terminalUrl.href;terminal.target='_blank';terminal.rel='noopener';
     const third=textNode('button','Probar acceso Terceros','button secondary small');third.type='button';third.onclick=async()=>{
  const dlg=document.createElement('dialog');dlg.className='ek-assignment-dialog';const header=document.createElement('header');header.className='ek-assignment-header';const close=textNode('button','Cerrar ×','button secondary small');close.onclick=()=>dlg.close();header.append(textNode('h2','Accesos reales a Terceros'),close);
@@ -4684,7 +4684,9 @@ function render(){
     shareControls.append(textNode('strong','↗  Terceros','ek-action-heading'));
     const accessSummary=textNode('div','Consultando accesos…','third-access-summary');
     const accessList=document.createElement('div');accessList.className='third-accesses';
+    let thirdRefreshBusy=false;
     async function updateThirdPartyAccesses(){
+      if(thirdRefreshBusy)return;thirdRefreshBusy=true;
       try{
         const rows=await FusionDistribution.listThirdParty(m.id,true,'all');
         const active=rows.length;dest(thirdStatus,active?'third':'none',active?'Terceros · '+active+' activo'+(active===1?'':'s'):'Terceros · sin accesos');
@@ -4700,7 +4702,7 @@ function render(){
           line.append(who,stateLabel,disable);accessList.append(line);
         }
         if(!rows.length)accessList.append(textNode('div','Todavía no hay destinatarios registrados.','muted tiny'));
-      }catch(e){dest(thirdStatus,'unknown','Terceros · no comprobado');accessSummary.textContent='Accesos terceros: '+e.message}
+      }catch(e){dest(thirdStatus,'unknown','Terceros · no comprobado');accessSummary.textContent='Accesos terceros: '+e.message;accessList.replaceChildren()}finally{thirdRefreshBusy=false}
     }
     const shareActions=[
       ['Copiar enlace',async()=>{
@@ -4767,6 +4769,7 @@ function render(){
     const assign=textNode('button','Adjudicar a operario','button secondary small');assign.onclick=()=>workshopDialog(m);workshopGroup.append(assign);
     refreshTabletState();
     tile.addEventListener('eskala-workshop-refresh',refreshTabletState);
+    tile.addEventListener('eskala-distribution-refresh',()=>{void updateThirdPartyAccesses();void updateDistribution();void refreshTabletState()});
     const fileGroup=group('file','Archivo','↓');
     const dl=document.createElement('button');dl.className='button secondary small';dl.textContent='↓ Descargar GLB';dl.addEventListener('click',()=>downloadModel(m));fileGroup.append(dl);const replaceBtn=textNode('button','Actualizar GLB','button secondary small');replaceBtn.style.gridColumn='1/-1';replaceBtn.disabled=state.busy;replaceBtn.onclick=()=>replaceDesign(m);fileGroup.append(replaceBtn);
     const remove=textNode('button','Eliminar','button secondary small delete-design');
@@ -4991,9 +4994,11 @@ $('uploadForm').addEventListener('submit',async e=>{
  }catch(err){status('uploadStatus','No se completó la publicación: '+err.message+'\nSi el modelo se subió pero falló el catálogo, puede haber un archivo pendiente en GitHub.','bad');toast('Error al subir el diseño',true)}
  finally{state.busy=false;$('uploadBtn').disabled=false;render();setTimeout(()=>{$('uploadProgress').style.display='none';$('uploadBar').style.width='0%'},1200)}
 });
-window.addEventListener('eskala-third-party-confirmed',()=>{if(state.activeView==='biblioteca')render()});
-window.addEventListener('focus',()=>{if(state.activeView==='biblioteca')render()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.activeView==='biblioteca')render()});
+function refreshDistributionTiles(){if(!document.hidden&&state.activeView==='biblioteca')document.querySelectorAll('#gallery .tile').forEach(tile=>tile.dispatchEvent(new Event('eskala-distribution-refresh')))}
+setInterval(refreshDistributionTiles,FusionDistribution.refreshInterval||20000);
+window.addEventListener('eskala-third-party-confirmed',refreshDistributionTiles);
+window.addEventListener('focus',refreshDistributionTiles);
+document.addEventListener('visibilitychange',refreshDistributionTiles);
 window.addEventListener('beforeunload',()=>{for(const u of state.thumbUrls.values())URL.revokeObjectURL(u);if(thumbPreviewUrl)URL.revokeObjectURL(thumbPreviewUrl)});
 const authRestored=restoreAuth();
 render();
