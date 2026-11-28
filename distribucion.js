@@ -78,7 +78,7 @@
  }
  async function readThird(force=false){
    const now=Date.now(),key='third:'+thirdPath,snapshot=snapshots.get(key);
-   if(snapshot&&now-snapshot.at<5000)return snapshot.data;
+   if(!force&&snapshot&&now-snapshot.at<5000)return snapshot.data;
    let data;
    const token=adminToken?.()||storedAdminToken();
    if(token){
@@ -222,7 +222,7 @@
    return days+' d'+(rest?' '+rest+' h':'');
  }
  async function listThirdParty(designId,force=false,scope='all'){
-   if(await permissionsLive()){const role=scope==='direction'?'direction':'central';if(role==='central'&&!get(centralKey))return [];const data=await permission('/shares/list',{designId},role);return data.accesses.filter(a=>a.effectiveStatus==='active').map(a=>({...a,remaining:thirdPartyRemaining(a)}));}
+   if(await permissionsLive()){const role=scope==='direction'?'direction':'central';if(role==='central'&&!get(centralKey))throw Error('Autoriza Central en este navegador para consultar los accesos compartidos.');let data;try{data=await permission('/shares/list',{designId},role)}catch(e){if(role==='central'&&e.status===403)throw Error('Sesión de Central no válida. Pulsa Autorizar Central.');throw e}return data.accesses.filter(a=>a.effectiveStatus==='active').map(a=>({...a,remaining:thirdPartyRemaining(a)}));}
    const data=await readThird(force),now=Date.now();
    return data.accesses
      .filter(a=>a&&a.designId===designId&&thirdPartyState(a,now)==='active')
@@ -440,5 +440,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:173,activatePermissions,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:174,activatePermissions,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
