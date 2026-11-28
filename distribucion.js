@@ -13,8 +13,10 @@
  const put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
  const fragment=new URLSearchParams(location.hash.slice(1)),incoming=fragment.get('direccion');
  if(incoming&&/^[a-f0-9]{64}$/.test(incoming)){put(directionKey,incoming);fragment.delete('direccion');history.replaceState(null,'',location.pathname+location.search+(fragment.size?'#'+fragment:''))}
+ let linkedCentral=null,linkPending=null;
+ function centralBearer(){const gh=adminToken?.()||storedAdminToken();return linkedCentral&&gh===linkedCentral.github&&Date.now()<linkedCentral.expiresAt?linkedCentral.token:get(centralKey)}
  async function permission(path,body,role){
-   const token=role==='central'?get(centralKey):role==='direction'?get(directionKey):'';
+   const token=role==='central'?centralBearer():role==='direction'?get(directionKey):'';
    const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
    const res=await fetch(service+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit'});
    const data=await res.json();if(!res.ok){const e=Error(data.error||'Servicio de permisos no disponible');e.status=res.status;throw e}return data;
@@ -28,7 +30,17 @@
  function askCentralPassword(){
    return new Promise(resolve=>{const d=document.createElement('dialog');d.style.cssText='background:#182436;color:white;border:1px solid #52749a;border-radius:12px;padding:24px;max-width:90vw';const f=document.createElement('form');f.method='dialog';const title=document.createElement('h3');title.textContent='Autorizar Central · ESKALA';const input=document.createElement('input');input.type='password';input.autocomplete='current-password';input.placeholder='Clave ADMIN_SECRET';input.required=true;const ok=document.createElement('button');ok.textContent='Autorizar';ok.value='ok';const cancel=document.createElement('button');cancel.textContent='Cancelar';cancel.value='cancel';cancel.formNoValidate=true;f.append(title,input,ok,cancel);d.append(f);document.body.append(d);d.addEventListener('close',()=>{const v=d.returnValue==='ok'?input.value:null;input.value='';d.remove();resolve(v)},{once:true});d.showModal();input.focus()});
  }
- async function centralLogin(){try{if((await permission('/session',undefined,'central')).role==='central')return}catch(e){if(e.status!==403)throw e}const password=await askCentralPassword();if(!password)throw Error('Autorización cancelada');const result=await permission('/login',{password});put(centralKey,result.token);}
+ async function ensureCentral(interactive=false){
+   if(centralBearer()){try{if((await permission('/session',undefined,'central')).role==='central')return}catch(e){if(e.status!==403)throw e;linkedCentral=null;put(centralKey,'')}}
+   const github=adminToken?.()||storedAdminToken();
+   if(github){
+     if(!linkPending){linkPending=(async()=>{const health=await permission('/health');if(Number(health.version)<175)throw Error('El servidor de permisos necesita la actualización R175.');const result=await permission('/login/github',{token:github});if(!result.token||!Number.isFinite(result.expiresAt))throw Error('Sesión de Central no válida');linkedCentral={github,token:result.token,expiresAt:result.expiresAt};})().finally(()=>{linkPending=null})}
+     try{await linkPending;return}catch(e){if(!interactive)throw e;if(e.status!==403&&!e.message.includes('R175'))throw e}
+   }
+   if(!interactive)throw Error('Conecta GitHub para consultar los accesos de Central.');
+   const password=await askCentralPassword();if(!password)throw Error('Autorización cancelada');const result=await permission('/login',{password});put(centralKey,result.token);
+ }
+ async function centralLogin(){return ensureCentral(true)}
  async function newDirectionLink(){await centralLogin();const result=await permission('/direction/rotate',{},'central');const u=new URL('direccion.html',location.href);u.searchParams.set('v','162');u.hash='direccion='+result.token;return u.href}
  async function activatePermissions(){await centralLogin();await permission('/initialize',{},'central');put(liveKey,'1');return true}
  async function revokeDirectionLink(){await centralLogin();return permission('/direction/revoke',{},'central')}
@@ -222,7 +234,7 @@
    return days+' d'+(rest?' '+rest+' h':'');
  }
  async function listThirdParty(designId,force=false,scope='all'){
-   if(await permissionsLive()){const role=scope==='direction'?'direction':'central';if(role==='central'&&!get(centralKey))throw Error('Autoriza Central en este navegador para consultar los accesos compartidos.');let data;try{data=await permission('/shares/list',{designId},role)}catch(e){if(role==='central'&&e.status===403)throw Error('Sesión de Central no válida. Pulsa Autorizar Central.');throw e}return data.accesses.filter(a=>a.effectiveStatus==='active').map(a=>({...a,remaining:thirdPartyRemaining(a)}));}
+   if(await permissionsLive()){const role=scope==='direction'?'direction':'central';if(role==='central')await ensureCentral(false);let data;try{data=await permission('/shares/list',{designId},role)}catch(e){if(role==='central'&&e.status===403)throw Error('Sesión de Central no válida. Pulsa Autorizar Central.');throw e}return data.accesses.filter(a=>a.effectiveStatus==='active').map(a=>({...a,remaining:thirdPartyRemaining(a)}));}
    const data=await readThird(force),now=Date.now();
    return data.accesses
      .filter(a=>a&&a.designId===designId&&thirdPartyState(a,now)==='active')
@@ -440,5 +452,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:174,activatePermissions,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:175,activatePermissions,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
