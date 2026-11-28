@@ -45,7 +45,7 @@ export default {async fetch(request,env){
  try{
  if(!env.DB||!env.ADMIN_SECRET||!env.DIRECTOR_SECRET)return reply({error:'Configuración incompleta'},503);
  if(await equal(env.ADMIN_SECRET,env.DIRECTOR_SECRET))return reply({error:'Claves deben ser diferentes'},503);
- if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:172,ready:!!active,database:true})}
+ if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:175,ready:!!active,database:true})}
  await env.DB.batch(schema.map(s=>env.DB.prepare(s)));
  if(method==='GET'&&/^\/open\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path)){
  const token=path.slice('/open/'.length),r=await env.DB.prepare('SELECT * FROM shares WHERE tokenHash=? AND revokedAt IS NULL AND expiresAt>?').bind(await hash(token),Date.now()).first();
@@ -67,6 +67,23 @@ export default {async fetch(request,env){
  const bh=bearer?await hash(bearer):'';const session=bh?await env.DB.prepare('SELECT hash FROM sessions WHERE hash=? AND expires>?').bind(bh,Date.now()).first():null;
  const role=session?'central':bearer&&key&&bh===key.value?'direction':null;
  const body=method==='POST'?await request.json():{};
+ if(path==='/login/github'&&method==='POST'){
+ const token=typeof body.token==='string'?body.token:'';
+ if(token.length<20||token.length>512)return reply({error:'Conexión GitHub no válida'},403);
+ const ghHeaders={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'ESKALA-permisos'};
+ const userResponse=await fetch('https://api.github.com/user',{headers:ghHeaders,redirect:'error'});
+ if(userResponse.status===401||userResponse.status===403)return reply({error:'GitHub no ha autorizado la sesión'},403);
+ if(!userResponse.ok)return reply({error:'No se pudo comprobar GitHub'},503);
+ const user=await userResponse.json();
+ if(String(user.login||'').toLowerCase()!=='romanfreebiker')return reply({error:'Cuenta GitHub no autorizada para Central'},403);
+ const repoResponse=await fetch('https://api.github.com/repos/romanfreebiker/fusion-vr-studio',{headers:ghHeaders,redirect:'error'});
+ if(!repoResponse.ok)return reply({error:'No se pudo comprobar el permiso del repositorio'},[401,403,404].includes(repoResponse.status)?403:503);
+ const repo=await repoResponse.json();
+ if(String(repo.full_name||'').toLowerCase()!=='romanfreebiker/fusion-vr-studio'||!(repo.permissions?.admin||repo.permissions?.push))return reply({error:'GitHub no concede permisos de escritura para Central'},403);
+ const sessionToken=random(),expiresAt=Date.now()+15*60000;
+ await env.DB.prepare('INSERT INTO sessions VALUES(?,?)').bind(await hash(sessionToken),expiresAt).run();
+ return reply({token:sessionToken,expiresAt});
+ }
  if(path==='/login'&&method==='POST'){
  if(!await equal(String(body.password||''),env.ADMIN_SECRET))return reply({error:'Clave incorrecta'},403);
  const token=random();await env.DB.prepare('INSERT INTO sessions VALUES(?,?)').bind(await hash(token),Date.now()+30*86400000).run();return reply({token});
