@@ -13,13 +13,13 @@
  const put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
  const fragment=new URLSearchParams(location.hash.slice(1)),incoming=fragment.get('direccion');
  if(incoming&&/^[a-f0-9]{64}$/.test(incoming)){put(directionKey,incoming);fragment.delete('direccion');history.replaceState(null,'',location.pathname+location.search+(fragment.size?'#'+fragment:''))}
- let linkedCentral=null,linkPending=null;
+ let linkedCentral=null,linkPending=null,linkFailure=null;
  function centralBearer(){const gh=adminToken?.()||storedAdminToken();return linkedCentral&&gh===linkedCentral.github&&Date.now()<linkedCentral.expiresAt?linkedCentral.token:get(centralKey)}
  async function permission(path,body,role){
    const token=role==='central'?centralBearer():role==='direction'?get(directionKey):'';
    const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
    const res=await fetch(service+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit'});
-   const data=await res.json();if(!res.ok){const e=Error(data.error||'Servicio de permisos no disponible');e.status=res.status;throw e}return data;
+   const data=await res.json();if(!res.ok){const e=Error(data.error||'Servicio de permisos no disponible');e.status=res.status;e.code=data.code;throw e}return data;
  }
  let livePromise;
  async function permissionsLive(){
@@ -34,7 +34,8 @@
    if(centralBearer()){try{if((await permission('/session',undefined,'central')).role==='central')return}catch(e){if(e.status!==403)throw e;linkedCentral=null;put(centralKey,'')}}
    const github=adminToken?.()||storedAdminToken();
    if(github){
-     if(!linkPending){linkPending=(async()=>{const health=await permission('/health');if(Number(health.version)<175)throw Error('El servidor de permisos necesita la actualización R175.');const result=await permission('/login/github',{token:github});if(!result.token||!Number.isFinite(result.expiresAt))throw Error('Sesión de Central no válida');linkedCentral={github,token:result.token,expiresAt:result.expiresAt};})().finally(()=>{linkPending=null})}
+     if(!interactive&&linkFailure?.github===github&&Date.now()<linkFailure.until)throw linkFailure.error;
+     if(!linkPending){linkPending=(async()=>{const health=await permission('/health');if(Number(health.version)<175)throw Error('El servidor de permisos necesita la actualización R175.');const result=await permission('/login/github',{token:github});if(!result.token||!Number.isFinite(result.expiresAt))throw Error('Sesión de Central no válida');linkedCentral={github,token:result.token,expiresAt:result.expiresAt};linkFailure=null;})().catch(error=>{linkFailure={github,error,until:Date.now()+120000};throw error}).finally(()=>{linkPending=null})}
      try{await linkPending;return}catch(e){if(!interactive)throw e;if(e.status!==403&&!e.message.includes('R175'))throw e}
    }
    if(!interactive)throw Error('Conecta GitHub para consultar los accesos de Central.');
@@ -452,5 +453,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:175,activatePermissions,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:176,activatePermissions,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
