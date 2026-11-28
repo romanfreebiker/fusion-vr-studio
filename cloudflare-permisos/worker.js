@@ -45,7 +45,7 @@ export default {async fetch(request,env){
  try{
  if(!env.DB||!env.ADMIN_SECRET||!env.DIRECTOR_SECRET)return reply({error:'Configuración incompleta'},503);
  if(await equal(env.ADMIN_SECRET,env.DIRECTOR_SECRET))return reply({error:'Claves deben ser diferentes'},503);
- if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:176,ready:!!active,database:true})}
+ if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:177,ready:!!active,database:true})}
  await env.DB.batch(schema.map(s=>env.DB.prepare(s)));
  if(method==='GET'&&/^\/open\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path)){
  const token=path.slice('/open/'.length),r=await env.DB.prepare('SELECT * FROM shares WHERE tokenHash=? AND revokedAt IS NULL AND expiresAt>?').bind(await hash(token),Date.now()).first();
@@ -72,13 +72,15 @@ export default {async fetch(request,env){
  if(token.length<20||token.length>512)return reply({error:'Conexión GitHub no válida'},403);
  const ghHeaders={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'ESKALA-permisos'};
  let userResponse;
- try{userResponse=await fetch('https://api.github.com/user',{headers:ghHeaders,redirect:'error'});}catch{ return reply({error:'No se pudo conectar con GitHub (identidad)',code:'GH_USER_NETWORK'},503);}
+ try{userResponse=await fetch('https://api.github.com/user',{headers:ghHeaders,redirect:'manual'});}catch{ return reply({error:'No se pudo conectar con GitHub (identidad)',code:'GH_USER_NETWORK'},503);}
+ if(userResponse.status>=300&&userResponse.status<400)return reply({error:'Redirección de identidad GitHub rechazada',code:'GH_USER_REDIRECT'},503);
  if(userResponse.status===401||userResponse.status===403)return reply({error:'GitHub no ha autorizado la sesión'},403);
  if(!userResponse.ok)return reply({error:'GitHub rechazó la consulta de identidad ('+userResponse.status+')',code:'GH_USER_HTTP'},503);
  let user;try{user=await userResponse.json()}catch{return reply({error:'Respuesta de identidad GitHub no válida',code:'GH_USER_JSON'},503)}
  if(String(user.login||'').toLowerCase()!=='romanfreebiker')return reply({error:'Cuenta GitHub no autorizada para Central'},403);
  let repoResponse;
- try{repoResponse=await fetch('https://api.github.com/repos/romanfreebiker/fusion-vr-studio',{headers:ghHeaders,redirect:'error'});}catch{return reply({error:'No se pudo conectar con GitHub (repositorio)',code:'GH_REPO_NETWORK'},503)}
+ try{repoResponse=await fetch('https://api.github.com/repos/romanfreebiker/fusion-vr-studio',{headers:ghHeaders,redirect:'manual'});}catch{return reply({error:'No se pudo conectar con GitHub (repositorio)',code:'GH_REPO_NETWORK'},503)}
+ if(repoResponse.status>=300&&repoResponse.status<400)return reply({error:'Redirección de repositorio GitHub rechazada',code:'GH_REPO_REDIRECT'},503);
  if(!repoResponse.ok)return reply({error:'No se pudo comprobar el permiso del repositorio'},[401,403,404].includes(repoResponse.status)?403:503);
  let repo;try{repo=await repoResponse.json()}catch{return reply({error:'Respuesta de repositorio GitHub no válida',code:'GH_REPO_JSON'},503)}
  if(String(repo.full_name||'').toLowerCase()!=='romanfreebiker/fusion-vr-studio'||!(repo.permissions?.admin||repo.permissions?.push))return reply({error:'GitHub no concede permisos de escritura para Central'},403);
