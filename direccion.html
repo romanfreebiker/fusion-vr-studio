@@ -11,8 +11,9 @@ body{background:var(--ldh-bg-gradient);color:#172b43}
 .eskala-corpnav button:hover,.eskala-direccion-band nav a:hover,.eskala-direccion-band nav button:hover,#presentationBar>button:hover{background:#14344d;border-color:var(--ldh-accent)}
 .eskala-corpnav button.active,#presentationBar>button[aria-pressed=true],#presentationBar>button.confirmed{background:#12445a;border-color:var(--ldh-accent);color:#fff}
 article{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:var(--ldh-border)}article img,.placeholder{background:#152a43}button,a{background:#162a43;color:var(--ldh-ink);border-color:#405773}input{background:#0b1629;color:var(--ldh-ink)}.status,.demo{color:#334c65}article .status,article .demo{color:var(--ldh-muted)}</style>
-<body><div class="eskala-direccion-band"><img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77"><nav aria-label="Acciones de Dirección"><span id="directorLoading" class="eskala-director-loading" role="status" aria-live="polite">Cargando biblioteca…</span><button id="refresh" type="button">Actualizar</button></nav></div><main><header><div><h1>Biblioteca · Dirección</h1><p>Diseños recibidos de la central</p></div></header><p id="demo" class="warn" hidden>Biblioteca sincronizada en GitHub. Los archivos son públicos.</p><input id="search" placeholder="Buscar diseño…"><p id="status" role="status"></p><div id="grid"></div></main><script src="distribucion.js?v=173"></script><script>
-const D=window.FusionDistribution, grid=document.getElementById('grid'), status=document.getElementById('status'), search=document.getElementById('search');document.getElementById('demo').hidden=true;let rows=[],loadSequence=0, loaded=false;D.configureStoredAdmin?.();
+<style>body{min-height:100vh}main>header p,main>#status{color:#425c76}#search::placeholder{color:#a5b9d1}</style>
+<body><div class="eskala-direccion-band"><img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77"><nav aria-label="Acciones de Dirección"><span id="directorLoading" class="eskala-director-loading" role="status" aria-live="polite">Cargando biblioteca…</span><button id="refresh" type="button">Actualizar</button></nav></div><main><header><div><h1>Biblioteca · Dirección</h1><p>Diseños recibidos de la central</p></div></header><p id="demo" class="warn" hidden>Biblioteca sincronizada en GitHub. Los archivos son públicos.</p><input id="search" placeholder="Buscar diseño…"><p id="status" role="status"></p><div id="grid"></div></main><script src="distribucion.js?v=178"></script><script>
+const D=window.FusionDistribution, grid=document.getElementById('grid'), status=document.getElementById('status'), search=document.getElementById('search');document.getElementById('demo').hidden=true;let rows=[],loadSequence=0, loaded=false,loading=false;D.configureStoredAdmin?.();const preview=new URLSearchParams(location.search).get('preview')==='central';if(preview){document.querySelector('header h1').textContent='Biblioteca · Dirección (prueba desde Central)';}
 function askShareDetails(){
  return new Promise(resolve=>{
   const overlay=document.createElement('div');Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'100000',background:'#07101bd9',display:'grid',placeItems:'center',padding:'18px'});
@@ -73,7 +74,7 @@ function render(){
 
   async function loadThird(){
    try{
-    const list=await D.listThirdParty(m.id,true,'direction');
+    const list=await D.listThirdParty(m.id,true,preview?'all':'direction');
     thirdBody.replaceChildren();
     if(!list.length){
       const empty=document.createElement('span');empty.textContent='Sin accesos a terceros';empty.style.color='#aabbd1';thirdBody.append(empty);return;
@@ -88,7 +89,7 @@ function render(){
       line.append(label);
       const disable=document.createElement('button');disable.textContent='Desactivar a terceros';
       disable.onclick=async()=>{try{await D.deactivateThirdPartyAccess(row.id,'direction');await loadThird()}catch(e){status.textContent=e.message}};
-      if(row.origin==='direction')line.append(disable);thirdBody.append(line);
+      if(row.origin==='direction'&&!preview)line.append(disable);thirdBody.append(line);
     }
    }catch(e){thirdBody.textContent='No se han podido consultar los accesos. '+e.message}
   }
@@ -96,24 +97,24 @@ function render(){
   const timer=setInterval(()=>{if(a.isConnected&&!document.hidden)loadThird();else if(!a.isConnected)clearInterval(timer)},20000);
 
   const actions=document.createElement('div');actions.className='actions';
-  const open=document.createElement('a');open.href=D.viewer(m.id,'director');open.textContent='Abrir diseño';actions.append(open);
+  const open=document.createElement('a');open.href=D.viewer(m.id,preview?'director-preview':'director');open.textContent='Abrir diseño';actions.append(open);
   const remove=document.createElement('button');remove.textContent='Quitar de mi biblioteca';
   remove.onclick=async()=>{if(!confirm('¿Quitar '+m.nombre+' de tu biblioteca de Dirección?\n\nLa Central conservará el diseño original.'))return;try{await D.setStatus(m.id,'inactive','director');await load();status.textContent='Diseño retirado de Dirección. La Central ya lo mostrará como no enviado.';}catch(e){status.textContent=e.message}};
-  actions.append(remove);s.append(actions);a.append(s);grid.append(a);
+  actions.append(remove);s.append(actions);if(preview){thirdShare.querySelectorAll('button').forEach(b=>{b.disabled=true;b.title='Vista de prueba: no modifica permisos de Dirección'});remove.disabled=true;}a.append(s);grid.append(a);
  }
 }
 async function load(){
- const seq=++loadSequence;
+ if(loading)return;loading=true;const seq=++loadSequence;
  if(!loaded){status.textContent='Comprobando diseños activos…';document.getElementById('directorLoading').hidden=false;}
  try{
    if(typeof D?.list!=='function'||typeof D.viewer!=='function')throw Error('Actualiza la página para cargar la versión actual.');
-   const fresh=await D.list('director',true);
+   const fresh=await D.list(preview?'director-preview':'director',true);
    if(seq!==loadSequence)return;
    if(!loaded||JSON.stringify(rows)!==JSON.stringify(fresh)){rows=fresh;render();}
    loaded=true;
    status.textContent=rows.length?rows.length+' diseños recibidos':'Todavía no tienes diseños activos.';
  }catch(e){if(seq===loadSequence){if(e.status===403){rows=[];grid.replaceChildren();loaded=false;}status.textContent='No se ha podido actualizar la biblioteca. '+e.message;}}
- finally{if(seq===loadSequence)document.getElementById('directorLoading').hidden=true;}
+ finally{loading=false;if(seq===loadSequence)document.getElementById('directorLoading').hidden=true;}
 }
 search.oninput=render;document.getElementById('refresh').onclick=load;
 addEventListener('eskala-third-party-confirmed',()=>render());
@@ -122,7 +123,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 setInterval(()=>{if(!document.hidden)load()},D?.refreshInterval||20000);
 (async()=>{
  try{
-   const migrated=await D.migrateLegacyDirectionHidden?.();
+   const migrated=preview?0:await D.migrateLegacyDirectionHidden?.();
    if(migrated)status.textContent='Sincronizando retiradas anteriores de Dirección…';
  }catch(e){status.textContent='No se pudieron sincronizar las retiradas anteriores. '+e.message}
  await load();
