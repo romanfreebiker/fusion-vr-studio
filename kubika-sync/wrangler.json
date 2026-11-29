@@ -1,0 +1,11 @@
+{
+  "name": "kubika-sync",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{"name": "CAPTURES", "class_name": "Capture"}]
+  },
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Capture"]}]
+}
