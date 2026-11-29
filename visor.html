@@ -100,6 +100,30 @@ body{color:var(--ldh-ink)}header{background:#0b1629ee;border-color:#405773;color
 @media(max-width:1000px) and (orientation:landscape) and (max-height:600px){
  #presentationBar.eskala-external-presentation>button,#presentationBar.eskala-external-presentation>select{grid-column:span 4!important}
 }
+</style><style id="eskala-central-mobile">
+@media(max-width:850px) and (orientation:portrait){
+#presentationBar.eskala-central-presentation{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#presentationBar.eskala-central-presentation>.eskala-presentation-identity{grid-column:1/-1;display:flex;justify-content:center;min-width:0}
+#presentationBar.eskala-central-presentation>.eskala-presentation-identity img{width:min(340px,100%);height:auto;object-fit:contain}
+#presentationBar.eskala-central-presentation>strong{grid-column:1/-1;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:14px;color:#edf6ff;padding:3px}
+}
+@media(max-width:1000px) and (orientation:landscape) and (max-height:600px){
+#presentationBar.eskala-central-presentation{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+#presentationBar.eskala-central-presentation>.eskala-presentation-identity{grid-column:span 3;min-width:0}
+#presentationBar.eskala-central-presentation>.eskala-presentation-identity img{width:min(280px,100%);height:auto;object-fit:contain}
+#presentationBar.eskala-central-presentation>strong{grid-column:span 3;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:13px;color:#edf6ff}
+}
+@media(max-width:850px) and (orientation:portrait),(max-width:1000px) and (orientation:landscape) and (max-height:600px){
+#presentationBar.eskala-central-presentation>span{display:none}
+#presentationBar.eskala-central-presentation>button,#presentationBar.eskala-central-presentation>div:not(.eskala-presentation-identity){grid-column:span 2!important;min-width:0;box-sizing:border-box}
+#presentationBar.eskala-central-presentation>button,#presentationBar.eskala-central-presentation>div:not(.eskala-presentation-identity)>button{min-height:42px!important;font-size:12px!important}
+#presentationBar.eskala-central-presentation>button[hidden]{display:none!important}
+body:has(#presentationBar.eskala-central-presentation) #presentationHint.touchGuide{font-size:10px;padding:4px 6px;opacity:.85}
+body:has(#presentationBar.eskala-central-presentation) #presentationHint.touchGuide .touchLegend{gap:1px}
+}
+@media(max-width:1000px) and (orientation:landscape) and (max-height:600px){
+#presentationBar.eskala-central-presentation>button,#presentationBar.eskala-central-presentation>div:not(.eskala-presentation-identity)>button{min-height:32px!important;font-size:11px!important}
+}
 </style><body>
 <div id="presentationBoot" role="status" aria-live="polite">
  <div class="eskala-boot-band" aria-label="Cabecera corporativa ESKALA">
@@ -364,7 +388,7 @@ if(presentation){
      const line=document.createElement('div');line.className=cls;line.textContent=label;identity.append(line);
    }
    buildTag.remove();bar.prepend(brand,identity,presentationTitle);
- }else{bar.prepend(brand,presentationTitle,buildTag);}for(const n of items)bar.append(n);
+ }else{if(!access)bar.classList.add('eskala-central-presentation');bar.prepend(brand,presentationTitle,buildTag);}for(const n of items)bar.append(n);
  full.textContent='Pantalla completa';
  const root=document.documentElement;
  const enter=()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)return Promise.resolve(true);const fn=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;if(!fn)return Promise.resolve(false);return Promise.resolve(fn.call(root)).then(()=>true,()=>false);}catch{return Promise.resolve(false);}};
