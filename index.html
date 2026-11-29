@@ -4019,6 +4019,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
 .ek-assignment-new{border-top:1px solid #40566c;padding-top:12px;display:grid;gap:8px}.ek-assignment-new h3{margin:0;font-size:16px}.ek-assignment-new .ek-assignment-form{padding:12px 0 0}
 @media(max-width:550px){.ek-assignment-content{padding:10px}.ek-assignment-header{padding:12px}.ek-assignment-header h2{font-size:18px}}
 </style><style>.github-state{cursor:pointer;font-weight:700;white-space:normal;text-align:left;border:1px solid #738095;background:#172235;color:#e1e8f2}.github-state[data-state="connected"]{border-color:#43996b;color:#a1efbc;background:#173527}.github-state[data-state="disconnected"]{border-color:#c16b60;color:#ffd0c5;background:#422521}.github-state[data-state="checking"],.github-state[data-state="unknown"]{border-color:#b8a15b;color:#ffdf91;background:#38311e}.github-state:focus-visible{outline:2px solid #85c9ff;outline-offset:3px}</style>
+<style id="eskala-card-accordion">.ek-destinations{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ek-destinations .ek-destination{display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;line-height:1.3;min-width:0;cursor:pointer}.ek-destinations .ek-destination::after{content:"▾";flex:none;font-size:14px}.ek-destinations .ek-destination[aria-expanded="true"]::after{content:"▴"}.ek-destinations .ek-destination[aria-expanded="true"]{outline:1px solid currentColor;outline-offset:1px}.ek-destinations .ek-destination:focus-visible{outline:2px solid #fff;outline-offset:2px}.tile-foot.ek-action-groups[hidden],.tile-foot .ek-action-group[hidden]{display:none!important}.gallery{align-items:start}.ek-destinations .ek-destination:hover{filter:brightness(1.18)}</style>
 </head>
 <body>
 <!-- ESKALA: cabecera corporativa compartida. Los controles conservan data-view. -->
@@ -4031,7 +4032,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
     <button type="button" data-view="biblioteca" class="active"><span aria-hidden="true">▦</span> Biblioteca</button>
     <button type="button" data-view="taller"><span aria-hidden="true">▤</span> Taller</button><button type="button" data-view="subir"><span aria-hidden="true">↥</span> Subir diseño</button>
     <button type="button" data-view="materiales"><span aria-hidden="true">◈</span> Materiales</button>
-    <button type="button" data-view="configuracion"><span aria-hidden="true">⚙</span> Conexión GitHub</button>
+    
   </nav>
 </header>
 <div class="app">
@@ -4041,7 +4042,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
       <button class="active" data-view="biblioteca"><span>▦</span> Mis diseños</button>
       <button data-view="taller"><span>▤</span> Taller</button><button data-view="subir"><span>↥</span> Subir diseño</button>
       <button data-view="materiales"><span>◈</span> Materiales realistas</button>
-      <button data-view="configuracion"><span>⚙</span> Conexión GitHub</button>
+      
     </nav>
     <div class="side-note"><b>◉ Preparado para Meta Quest 2</b><p>Esta web organiza los archivos GLB. El visor de las gafas leerá el catálogo compartido desde GitHub.</p></div>
   </aside>
@@ -4322,7 +4323,7 @@ window.addEventListener('message',event=>{
   toast('GitHub conectado');
 });
 $('disconnectGitHub').addEventListener('click',()=>{saveTrust(false);disconnectGitHub('Sesión de GitHub cerrada. Se ha borrado la autorización guardada.');});
-function setConnection(text,ok=false){const p=$('connectionPill');p.textContent=(ok?'● ':'○ ')+text;p.classList.toggle('ok',ok)}
+function setConnection(text,ok=false){const p=$('connectionPill');const loaded=text==='GitHub autorizado'||text==='Biblioteca disponible · sin autorización';p.textContent=loaded?'✓ Biblioteca lista':text==='Consultando...'?'◌ Biblioteca: cargando':text==='Error de conexión'?'✕ Biblioteca: error':'○ Biblioteca: pendiente';p.classList.toggle('ok',loaded||ok)}
 function repoUrl(){return `https://api.github.com/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}`}
 function request(method,path,payload=null,missingOk=false,asBlob=false,ref=state.branch){
   const url='/contents/'+encPath(path)+(method==='GET'?'?ref='+encodeURIComponent(ref):'');
@@ -4620,6 +4621,7 @@ async function workshopDialog(model=null){
  if(integrated){const reload=()=>{if(!saving&&!liveBusy&&dialog.isConnected)void draw().catch(e=>{feedback.textContent=e.message})};host.addEventListener('eskala-workshop-reload',reload);host.addEventListener('eskala-workshop-close',()=>{stopLive?.();host.removeEventListener('eskala-workshop-reload',reload);document.querySelectorAll('#gallery .tile').forEach(t=>t.dispatchEvent(new Event('eskala-workshop-refresh')));},{once:true});if(!dialog.isConnected)stopLive?.()}else if(stopLive)dialog.addEventListener('close',()=>stopLive(),{once:true});
 }
 
+const expandedCardSections=new Map();
 function render(){
   if(!document.getElementById('distributionNav')){
     const url=new URL('direccion.html',location.href);url.searchParams.set('v','95');
@@ -4665,8 +4667,8 @@ function render(){
     cover.append(textNode('span','GLB · 3D','type-chip'));tile.append(cover);
     const body=document.createElement('div');body.className='tile-body';body.append(textNode('h3',m.nombre||'Diseño sin nombre'));
     const destinations=document.createElement('div');destinations.className='ek-destinations';
-    const workshopStatus=textNode('div','Taller · consultando…','ek-destination'),directionStatus=textNode('div','Dirección · consultando…','ek-destination'),thirdStatus=textNode('div','Terceros · consultando…','ek-destination');
-    destinations.append(workshopStatus,directionStatus,thirdStatus);body.append(destinations);
+    const workshopStatus=textNode('button','Taller · consultando…','ek-destination'),directionStatus=textNode('button','Dirección · consultando…','ek-destination'),thirdStatus=textNode('button','Terceros · consultando…','ek-destination'),fileStatus=textNode('button','Archivo · acciones','ek-destination');
+    destinations.append(workshopStatus,directionStatus,thirdStatus,fileStatus);body.append(destinations);
     function dest(node,kind,label){node.dataset.kind=kind;node.textContent=label;node.title=label}
     body.append(textNode('div',humanSize(Number(m.bytes)||0),'muted tiny'));
     const uploaded=new Date(m.fecha);
@@ -4794,6 +4796,10 @@ function render(){
     remove.addEventListener('click',()=>deleteDesign(m));
     remove.setAttribute('aria-label','Eliminar '+(m.nombre||'diseño'));
     fileGroup.append(remove);
+    const sections=[['workshop',workshopStatus,workshopGroup],['direction',directionStatus,directionGroup],['third',thirdStatus,shareControls],['file',fileStatus,fileGroup]];
+    function showSection(key){if(key)expandedCardSections.set(m.id,key);else expandedCardSections.delete(m.id);for(const [name,button,panel] of sections){const opened=name===key;button.setAttribute('aria-expanded',String(opened));panel.hidden=!opened;}foot.hidden=!key;}
+    for(const [key,button,panel] of sections){button.type='button';panel.id='ek-card-'+encodeURIComponent(m.id)+'-'+key;button.setAttribute('aria-controls',panel.id);button.onclick=()=>showSection(expandedCardSections.get(m.id)===key?null:key);}
+    showSection(expandedCardSections.get(m.id)||null);
     body.append(foot);tile.append(body);$('gallery').append(tile);
   }
 }
