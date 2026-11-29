@@ -4020,6 +4020,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
 @media(max-width:550px){.ek-assignment-content{padding:10px}.ek-assignment-header{padding:12px}.ek-assignment-header h2{font-size:18px}}
 </style><style>.github-state{cursor:pointer;font-weight:700;white-space:normal;text-align:left;border:1px solid #738095;background:#172235;color:#e1e8f2}.github-state[data-state="connected"]{border-color:#43996b;color:#a1efbc;background:#173527}.github-state[data-state="disconnected"]{border-color:#c16b60;color:#ffd0c5;background:#422521}.github-state[data-state="checking"],.github-state[data-state="unknown"]{border-color:#b8a15b;color:#ffdf91;background:#38311e}.github-state:focus-visible{outline:2px solid #85c9ff;outline-offset:3px}</style>
 <style id="eskala-card-accordion">.ek-destinations{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ek-destinations .ek-destination{display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;line-height:1.3;min-width:0;cursor:pointer}.ek-destinations .ek-destination::after{content:"▾";flex:none;font-size:14px}.ek-destinations .ek-destination[aria-expanded="true"]::after{content:"▴"}.ek-destinations .ek-destination[aria-expanded="true"]{outline:1px solid currentColor;outline-offset:1px}.ek-destinations .ek-destination:focus-visible{outline:2px solid #fff;outline-offset:2px}.tile-foot.ek-action-groups[hidden],.tile-foot .ek-action-group[hidden]{display:none!important}.gallery{align-items:start}.ek-destinations .ek-destination:hover{filter:brightness(1.18)}</style>
+<style id="eskala-compact-home">.top-right{flex-wrap:wrap;justify-content:flex-end}.top-right .library-state{cursor:pointer;font-weight:650;color:inherit;background:#172435;border:1px solid #405773;white-space:normal}.top-right .library-state .ok{color:#a1efbc}.top-right .library-state:hover{border-color:#85c9ff}.top-right .library-state:focus-visible{outline:2px solid #85c9ff;outline-offset:2px}#addDesignHeader[hidden]{display:none!important}#view-biblioteca .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}#view-biblioteca .stat{padding:9px 14px;border-radius:9px;min-width:0}#view-biblioteca .stat .number{font-size:23px}#view-biblioteca .stats .stat:last-child{grid-column:auto}.ek-maintenance{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:10px}.ek-maintenance summary{cursor:pointer;color:var(--muted);font-weight:600}.ek-maintenance[open] summary{margin-bottom:12px}@media(max-width:650px){.top-right{justify-content:flex-start}.top-right .library-state{max-width:100%}#view-biblioteca .stat{padding:7px}#view-biblioteca .stat .number{font-size:17px}#view-biblioteca .stat .muted{font-size:11px;overflow-wrap:anywhere}}</style>
 </head>
 <body>
 <!-- ESKALA: cabecera corporativa compartida. Los controles conservan data-view. -->
@@ -4030,7 +4031,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
   <nav class="eskala-corpnav" aria-label="Módulos de ESKALA Studio">
     <a id="backGestionTaller" href="https://tallermantenimiento.github.io/GESTION-TALLER-V2/" target="_top" class="eskala-back-menu" hidden>← Volver al menú</a>
     <button type="button" data-view="biblioteca" class="active"><span aria-hidden="true">▦</span> Biblioteca</button>
-    <button type="button" data-view="taller"><span aria-hidden="true">▤</span> Taller</button><button type="button" data-view="subir"><span aria-hidden="true">↥</span> Subir diseño</button>
+    <button type="button" data-view="taller"><span aria-hidden="true">▤</span> Taller</button>
     <button type="button" data-view="materiales"><span aria-hidden="true">◈</span> Materiales</button>
     
   </nav>
@@ -4040,16 +4041,16 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
     <div class="brand"><div class="brand-mark">◈</div><div><strong>ESKALA</strong><small>STUDIO · WEB</small><span class="eskala-sign">by Roman · <b>62</b> SESENTA&amp;DOS</span></div></div>
     <nav class="nav" aria-label="Secciones">
       <button class="active" data-view="biblioteca"><span>▦</span> Mis diseños</button>
-      <button data-view="taller"><span>▤</span> Taller</button><button data-view="subir"><span>↥</span> Subir diseño</button>
+      <button data-view="taller"><span>▤</span> Taller</button>
       <button data-view="materiales"><span>◈</span> Materiales realistas</button>
       
     </nav>
     <div class="side-note"><b>◉ Preparado para Meta Quest 2</b><p>Esta web organiza los archivos GLB. El visor de las gafas leerá el catálogo compartido desde GitHub.</p></div>
   </aside>
   <main class="main">
-    <div class="top"><div><div class="kicker">Tu espacio de proyectos 3D</div><h1 id="pageTitle">Biblioteca de diseños</h1><div class="muted" id="pageSubtitle">Un lugar para todos tus proyectos 3D</div></div><div class="top-right"><button class="pill github-state" id="githubStatus" type="button" aria-live="polite" title="Abrir configuración de GitHub">◌ GitHub: comprobando</button><span class="pill" id="connectionPill">○ Biblioteca: consultando</span><button class="button secondary small" id="refreshBtn" type="button">↻ Actualizar</button></div></div>
+    <div class="top"><div><div class="kicker">Tu espacio de proyectos 3D</div><h1 id="pageTitle">Biblioteca de diseños</h1><div class="muted" id="pageSubtitle">Un lugar para todos tus proyectos 3D</div></div><div class="top-right"><button class="pill github-state" id="githubStatus" type="button" aria-live="polite" title="Abrir configuración de GitHub">◌ GitHub: comprobando</button><button class="pill library-state" id="refreshBtn" type="button" title="Actualizar biblioteca desde GitHub"><span id="connectionPill" aria-live="polite">○ Biblioteca: consultando</span> ↻</button><button class="button small" id="addDesignHeader" type="button" data-goto="subir">＋ Añadir diseño</button></div></div>
     <section id="view-biblioteca">
-      <div class="hero"><div><div class="kicker">ESKALA · HOME + WORK</div><h2>Diseña donde quieras.<br>Visítalo en realidad virtual.</h2><p>Guarda tus diseños en una biblioteca común y accede desde cualquier ordenador mediante el mismo enlace.</p><button class="button" type="button" data-goto="subir" style="margin-top:14px">＋ Añadir diseño</button></div><div class="hero-art" aria-hidden="true">◈</div></div>
+
       <div class="stats"><div class="stat"><div class="number" id="statCount">0</div><div class="muted">Diseños guardados</div></div><div class="stat"><div class="number" id="statCategories">0</div><div class="muted">Familias</div></div><div class="stat"><div class="number" id="statSize">0 MB</div><div class="muted">Tamaño de modelos</div></div></div>
       <div class="toolbar"><div><h2 style="margin:0">Todos los proyectos</h2><div class="muted tiny" id="repoLabel">Configura tu repositorio para ver la biblioteca</div></div><div class="filters"><input class="input search" id="searchInput" placeholder="Buscar por nombre..." aria-label="Buscar diseños"><select class="select" id="categoryFilter" aria-label="Filtrar categoría"><option value="">Todas las categorías</option></select></div></div>
       <p id="storageStatus" class="muted tiny" role="status" style="margin:0 0 12px">Almacenamiento pendiente de comprobar.</p><button id="manageFamilies" class="button secondary small" type="button" style="margin:0 0 12px">Gestionar familias</button>
@@ -4140,7 +4141,7 @@ function askShareDetails(){
   });
 }
 function status(id,message,type){const e=$(id);e.textContent=message;e.className='status show'+(type?' '+type:'')}
-function nav(view){if(view!=='taller'&&state.activeView==='taller'){const host=$('workshopHost');host?.dispatchEvent(new Event('eskala-workshop-close'));host?.replaceChildren()}state.activeView=view;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));Object.keys(views).forEach(v=>$('view-'+v).classList.toggle('hidden',v!==view));$('pageTitle').textContent=views[view][0];$('pageSubtitle').textContent=views[view][1];if(view==='materiales')renderMaterialLibrary();if(view==='taller'&&!$('workshopHost').children.length)void workshopDialog();window.scrollTo({top:0,behavior:'smooth'})}
+function nav(view){if(view!=='taller'&&state.activeView==='taller'){const host=$('workshopHost');host?.dispatchEvent(new Event('eskala-workshop-close'));host?.replaceChildren()}state.activeView=view;$('addDesignHeader').hidden=view==='subir';document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));Object.keys(views).forEach(v=>$('view-'+v).classList.toggle('hidden',v!==view));$('pageTitle').textContent=views[view][0];$('pageSubtitle').textContent=views[view][1];if(view==='materiales')renderMaterialLibrary();if(view==='taller'&&!$('workshopHost').children.length)void workshopDialog();window.scrollTo({top:0,behavior:'smooth'})}
 
 function renderMaterialLibrary(){
  const area=$('materialGallery'),lib=globalThis.FusionMaterialLib;
@@ -4895,7 +4896,7 @@ async function downloadModel(m){try{toast('Preparando descarga de '+m.nombre+'..
 const thumbnailsButton=document.createElement('button');
 thumbnailsButton.type='button';thumbnailsButton.className='button secondary small';
 thumbnailsButton.textContent='▣ Generar miniaturas pendientes';
-$('refreshBtn').parentElement.append(thumbnailsButton);
+const maintenance=document.createElement('details');maintenance.className='ek-maintenance';maintenance.append(textNode('summary','Herramientas de mantenimiento'),thumbnailsButton);$('view-configuracion').append(maintenance);
 thumbnailsButton.addEventListener('click',async()=>{
   if(state.busy)return;
   if(!state.token){postAuthView='biblioteca';nav('configuracion');status('settingsStatus','Conecta GitHub para guardar las miniaturas.');return}
