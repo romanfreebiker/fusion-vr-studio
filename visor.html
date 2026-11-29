@@ -59,7 +59,17 @@ body{background:var(--ldh-bg-gradient);color:#172b43}
 .eskala-corpnav button:hover,.eskala-direccion-band nav a:hover,.eskala-direccion-band nav button:hover,#presentationBar>button:hover{background:#14344d;border-color:var(--ldh-accent)}
 .eskala-corpnav button.active,#presentationBar>button[aria-pressed=true],#presentationBar>button.confirmed{background:#12445a;border-color:var(--ldh-accent);color:#fff}
 body{color:var(--ldh-ink)}header{background:#0b1629ee;border-color:#405773;color:var(--ldh-ink)}#presentationHint,#presentationStatus{background:#0b1629e8;color:var(--ldh-ink)}html.presentation-boot #presentationBoot:not([hidden]){background:var(--ldh-bg-gradient);color:#172b43}.boot-panel{background:var(--ldh-card-gradient);color:var(--ldh-ink)}.boot-track{background:#33445d}.boot-fill{background:#38bdf8}.boot-panel button{background:#162a43;color:var(--ldh-ink)}</style>
-<body>
+<style id="eskala-external-presentation-style">
+#presentationBar.eskala-external-presentation>.eskala-presentation-identity{grid-column:span 4}
+#presentationBar.eskala-external-presentation>.eskala-external-label{grid-column:span 5;min-width:0;background:transparent;border:0;border-radius:0;padding:0 3px;text-align:center;display:grid;justify-items:center;gap:2px;line-height:1.2;font-family:'Segoe UI',system-ui,sans-serif}
+.eskala-external-label .external-main{font-size:clamp(12px,1.2vw,19px);font-weight:700;letter-spacing:.055em;color:#edf6ff}
+.eskala-external-label .external-sub{font-size:clamp(10px,.95vw,14px);font-weight:700;letter-spacing:.07em;color:#61c9ef}
+.eskala-external-label .external-notice{font-size:clamp(8px,.65vw,11px);font-weight:600;color:#b4c6dc;letter-spacing:.025em}
+.eskala-external-label::after{content:'';height:1px;background:#38bdf8;width:65%;max-width:260px;margin-top:2px}
+#presentationBar.eskala-external-presentation>strong{grid-column:span 3;text-align:center;color:#edf6ff;font-size:clamp(12px,1.05vw,17px);font-weight:700;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:850px){#presentationBar.eskala-external-presentation>.eskala-presentation-identity{grid-column:span 3}#presentationBar.eskala-external-presentation>.eskala-external-label{grid-column:span 3}#presentationBar.eskala-external-presentation>strong{grid-column:1/-1;font-size:12px}}
+@media(max-height:450px) and (orientation:landscape){#presentationBar.eskala-external-presentation>.eskala-presentation-identity{grid-column:span 4}#presentationBar.eskala-external-presentation>.eskala-external-label{grid-column:span 5}#presentationBar.eskala-external-presentation>strong{grid-column:span 3}}
+</style><body>
 <div id="presentationBoot" role="status" aria-live="polite">
  <div class="eskala-boot-band" aria-label="Cabecera corporativa ESKALA">
   <img src="./assets/eskala-corporativa.webp?v=2" width="640" height="77" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos">
@@ -316,7 +326,14 @@ if(presentation){
  const order=['Vista 3D','Recorrer a pie','Inicio','Perspectiva','Vistas','Medir','Borrar medida','Pantalla completa','Mi biblioteca','Terminal Taller','Mis trabajos','Copiar enlace para terceros','WhatsApp','Correo','Accesos terceros'];
  const rank=n=>n===viewSelect?4:order.indexOf(n.textContent.trim());
  const items=[...bar.children].filter(n=>n.tagName==='BUTTON'||n===viewSelect);
- items.sort((a,b)=>rank(a)-rank(b));bar.prepend(brand,presentationTitle,buildTag);for(const n of items)bar.append(n);
+ items.sort((a,b)=>rank(a)-rank(b));if(access==='invitado'||access==='demo-invitado'){
+   bar.classList.add('eskala-external-presentation');
+   const identity=document.createElement('div');identity.className='eskala-external-label';
+   for(const [cls,label] of [['external-main','ENTORNO DE VISUALIZACIÓN 3D'],['external-sub','PRESENTACIÓN DE DISEÑO'],['external-notice','ACCESO PRIVADO Y TEMPORAL · DISEÑO PROPIEDAD DE SKLUM']]){
+     const line=document.createElement('div');line.className=cls;line.textContent=label;identity.append(line);
+   }
+   buildTag.remove();bar.prepend(brand,identity,presentationTitle);
+ }else{bar.prepend(brand,presentationTitle,buildTag);}for(const n of items)bar.append(n);
  full.textContent='Pantalla completa';
  const root=document.documentElement;
  const enter=()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)return Promise.resolve(true);const fn=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;if(!fn)return Promise.resolve(false);return Promise.resolve(fn.call(root)).then(()=>true,()=>false);}catch{return Promise.resolve(false);}};
