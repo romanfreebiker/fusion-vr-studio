@@ -198,6 +198,7 @@ const captureSync = (() => {
         const project = projects.find(p => p.id === session.projectId);
         if (!project) { await close(); return; }
         project.photos[slot] = src;
+        edgeCalibration.clearView(project,slot);
         if (project.calibrationPoints) delete project.calibrationPoints[slot];
         if (project.extraCalibrationPoints) delete project.extraCalibrationPoints[slot];
         save(project);
