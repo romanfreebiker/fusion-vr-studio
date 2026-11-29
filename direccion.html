@@ -86,6 +86,26 @@ article{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:va
 .tile .muted,.stat .muted,.panel .muted{color:var(--ldh-muted)}
 #grid .tile{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:var(--ldh-border);box-shadow:0 5px 16px #0f172a16;height:auto;align-self:start}
 #grid .cover{background:linear-gradient(135deg,#263d59,#0b1629)}#grid .cover .placeholder{height:100%;background:transparent}#grid .tile-body h3{font-size:16px;margin:0 0 6px}#grid .tile-desc{min-height:0;margin:4px 0 8px}#grid .tile-foot{margin-top:8px}#grid .ek-action-file{grid-template-columns:1fr}#grid .third-accesses{grid-column:1/-1}#grid .ek-action-group[hidden]{display:none!important}#grid .tile-body{padding:16px}#grid .button:disabled{opacity:.55;cursor:default}#grid .ek-destination{padding:6px 8px}#grid .tile-family{font-size:12px;color:var(--ldh-muted);margin:4px 0 8px}main>header{margin-bottom:10px}main>#status{margin:8px 0 12px}@media(max-width:600px){#grid.gallery{grid-template-columns:1fr;gap:12px}#grid .tile-body{padding:12px}}
+</style><style id="eskala-direction-mobile-cards">
+@media(max-width:700px){
+#grid.gallery{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-items:start;gap:12px}
+#grid.gallery>.tile{height:auto;align-self:start;min-width:0;max-width:100%}
+#grid.gallery>.tile:hover{transform:none}
+#grid.gallery>.tile>.cover{height:clamp(145px,46vw,235px);flex:0 0 auto;position:relative;display:block;overflow:hidden;min-width:0;min-height:0;isolation:isolate}
+#grid.gallery>.tile>.cover>img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:cover;z-index:0}
+#grid.gallery>.tile>.cover>.placeholder{position:absolute;inset:0;display:grid;place-items:center;height:100%;width:100%}
+#grid.gallery>.tile>.cover>.type-chip{z-index:1}
+#grid.gallery>.tile>.tile-body{position:relative;z-index:1;padding:12px;flex:0 0 auto;background:var(--ldh-card-gradient);min-height:0}
+#grid .tile-body h3{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#grid .ek-destinations .ek-destination{min-height:44px;overflow-wrap:anywhere}
+#grid .tile-foot .ek-action-group .button{min-height:44px;overflow-wrap:anywhere}
+#grid .third-access-row .who{min-width:0;flex-basis:100%;overflow-wrap:anywhere}
+}
+@media(min-width:520px) and (max-width:700px) and (orientation:landscape){
+#grid.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+#grid.gallery>.tile>.cover{height:155px}
+}
+@media(max-width:340px){#grid .ek-destinations{grid-template-columns:minmax(0,1fr)}}
 </style><style id="eskala-department-label-style">
 .eskala-department-label{flex:1 1 290px;min-width:0;text-align:center;color:#edf6ff;display:grid;justify-items:center;align-content:center;gap:2px;font-family:'Segoe UI',system-ui,sans-serif}
 .eskala-department-label strong{font-size:clamp(14px,1.3vw,21px);font-weight:700;letter-spacing:.065em;line-height:1.2}
