@@ -12,7 +12,81 @@ body{background:var(--ldh-bg-gradient);color:#172b43}
 .eskala-corpnav button.active,#presentationBar>button[aria-pressed=true],#presentationBar>button.confirmed{background:#12445a;border-color:var(--ldh-accent);color:#fff}
 article{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:var(--ldh-border)}article img,.placeholder{background:#152a43}button,a{background:#162a43;color:var(--ldh-ink);border-color:#405773}input{background:#0b1629;color:var(--ldh-ink)}.status,.demo{color:#334c65}article .status,article .demo{color:var(--ldh-muted)}</style>
 <style>body{min-height:100vh}main>header p,main>#status{color:#425c76}#search::placeholder{color:#a5b9d1}</style>
-<body><div class="eskala-direccion-band"><img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77"><nav aria-label="Acciones de Dirección"><span id="directorLoading" class="eskala-director-loading" role="status" aria-live="polite">Cargando biblioteca…</span><button id="refresh" type="button">Actualizar</button></nav></div><main><header><div><h1>Biblioteca · Dirección</h1><p>Diseños recibidos de la central</p></div></header><p id="demo" class="warn" hidden>Biblioteca sincronizada en GitHub. Los archivos son públicos.</p><input id="search" placeholder="Buscar diseño…"><p id="status" role="status"></p><div id="grid"></div></main><script src="distribucion.js?v=180"></script><script>
+<style id="eskala-direction-central-cards">
+:root{--line:#2b3950;--panel:#151d2d;--muted:#a0aec5}#grid.gallery{grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:18px;align-items:start;grid-auto-rows:auto}#grid,#grid *{box-sizing:border-box}#grid{font:15px/1.5 'Segoe UI',system-ui,sans-serif}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #3c86c5;background:#2784d0;color:white;border-radius:10px;padding:11px 16px;font-weight:700;text-decoration:none}
+.button:hover:not(:disabled){filter:brightness(1.15)}
+.button.secondary{background:#1b2940;border-color:#344e70;color:#e0efff}
+.button.ghost{background:none;border-color:var(--line);color:var(--muted)}
+.button.danger{background:#4f2230;border-color:#884151;color:#ffb1b8}
+.button.small{padding:8px 11px;font-size:13px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:18px}
+.tile{border:1px solid var(--line);background:var(--panel);border-radius:17px;overflow:hidden;min-width:0;transition:transform .2s,border-color .2s}
+.tile:hover{border-color:#4775a4;transform:translateY(-2px)}
+.cover{height:172px;position:relative;display:grid;place-items:center;background:linear-gradient(135deg,#263954,#101c2d)}
+.cover img{display:block;width:100%;height:100%;object-fit:cover}
+.cover .fallback{font-size:52px;opacity:.55}
+.type-chip{position:absolute;top:10px;right:10px;background:#071422dd;border:1px solid #546981;padding:4px 8px;border-radius:7px;font-size:11px;color:#d9efff}
+.tile-body{padding:16px}
+.tile-body h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile-desc{color:var(--muted);font-size:12px;min-height:36px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.tile-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:15px}
+.tile-foot .button{flex:1;white-space:nowrap;text-align:center}
+.tile-family{display:grid;gap:4px;margin:6px 0 10px}
+.third-accesses{display:grid;gap:6px;flex-basis:100%;margin-top:2px}
+.third-access-summary{font-size:12px;color:#8fd9ff}
+.third-access-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 8px;border:1px solid #30465f;border-radius:8px;background:#101a28}
+.third-access-row .who{font-size:12px;flex:1;min-width:120px}
+.third-access-row .state{font-size:11px;font-weight:700}
+.third-access-row .state.active{color:#78e6af}
+.third-access-row .state.revoked{color:#ff9aa4}
+.third-access-row button{padding:5px 8px!important;font-size:11px!important}
+.ek-destinations{display:grid;gap:5px;margin:4px 0 8px}
+.ek-destination{padding:6px 8px;border-radius:6px;border:1px solid #43566e;background:#1a2535;color:#aabbd0;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.ek-destination[data-kind="assigned"]{background:#123b32;border-color:#35b985;color:#92f6c4}
+.ek-destination[data-kind="tablet"]{background:#433414;border-color:#ce9b33;color:#ffe09a}
+.ek-destination[data-kind="direction"]{background:#123b58;border-color:#3b9ee3;color:#a4deff}
+.ek-destination[data-kind="third"]{background:#352b24;border-color:#947354;color:#e7c6a6}
+.ek-destination[data-kind="unknown"]{border-style:dashed;color:#f6cc89}
+.ek-destination[data-kind="none"]{color:#91a0b5;background:#141e2b}
+.tile-foot.ek-action-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+.ek-action-group{min-width:0;box-sizing:border-box;width:100%;border:1px solid var(--ek-border);border-left:3px solid var(--ek-accent);border-radius:9px;padding:9px;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;background:var(--ek-bg)}
+.ek-action-direction{--ek-accent:#49a8ef;--ek-border:#305c83;--ek-bg:#14293e;--ek-btn:#1d4263}
+.ek-action-third{--ek-accent:#d3ac85;--ek-border:#705b49;--ek-bg:#2b2523;--ek-btn:#45372e}
+.ek-action-workshop{--ek-accent:#45c998;--ek-border:#326b59;--ek-bg:#142f2b;--ek-btn:#205447}
+.ek-action-file{--ek-accent:#8999ae;--ek-border:#37465d;--ek-bg:#192333;--ek-btn:#26354a;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ek-action-heading{grid-column:1/-1;font-size:13px;font-weight:750;color:var(--ek-accent);letter-spacing:.2px;margin:0 0 2px}
+.tile-foot .ek-action-group .button{width:100%;min-width:0;white-space:normal;box-sizing:border-box;background:var(--ek-btn);border-color:var(--ek-border);color:#f0f5ff;padding:8px 5px;line-height:1.3}
+.tile-foot .ek-action-group .button:not(:disabled):hover{border-color:var(--ek-accent);filter:brightness(1.18)}
+.tile-foot .ek-action-group .button:disabled{opacity:.55;cursor:default}
+.tile-foot .ek-action-group .button.ghost{background:transparent;color:#b8c9dc}
+.tile-foot .ek-action-group .button[hidden]{display:none!important}
+.tile-foot .ek-action-third{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ek-action-third>.button:nth-of-type(3),.ek-action-third>.third-access-summary,.ek-action-third>.third-accesses{grid-column:1/-1}
+.ek-action-group .third-access-row{min-width:0;overflow-wrap:anywhere}
+.ek-action-group .delete-design{color:#ffb0b0!important;border-color:#75444b!important}
+.ek-action-group .muted,.ek-action-group .third-access-summary{overflow-wrap:anywhere}
+.ek-destinations{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ek-destinations .ek-destination{display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;line-height:1.3;min-width:0;cursor:pointer}
+.ek-destinations .ek-destination::after{content:"▾";flex:none;font-size:14px}
+.ek-destinations .ek-destination[aria-expanded="true"]::after{content:"▴"}
+.ek-destinations .ek-destination[aria-expanded="true"]{outline:1px solid currentColor;outline-offset:1px}
+.ek-destinations .ek-destination:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tile-foot.ek-action-groups[hidden],.tile-foot .ek-action-group[hidden]{display:none!important}
+.gallery{align-items:stretch;grid-auto-rows:1fr}
+.gallery>.tile{display:flex;flex-direction:column;align-self:stretch;height:100%}
+.gallery>.tile>.cover{flex:0 0 172px}
+.gallery>.tile>.tile-body{display:flex;flex-direction:column;flex:1 0 auto;min-width:0}
+.gallery>.tile>.tile-body>.tile-family{margin-top:auto;padding-top:6px}
+.gallery>.tile>.tile-body>.ek-destinations{align-items:stretch}
+.gallery>.tile>.tile-body>.tile-foot:not([hidden]){margin-top:10px}
+.ek-destinations .ek-destination:hover{filter:brightness(1.18)}
+.button:not(.secondary):not(.ghost):not(.danger){background:#0369a1;border-color:#0ea5e9;color:white}
+.button.secondary{background:#162a43;color:#edf6ff}
+.tile .muted,.stat .muted,.panel .muted{color:var(--ldh-muted)}
+#grid .tile{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:var(--ldh-border);box-shadow:0 5px 16px #0f172a16;height:auto;align-self:start}
+#grid .cover{background:linear-gradient(135deg,#263d59,#0b1629)}#grid .cover .placeholder{height:100%;background:transparent}#grid .tile-body h3{font-size:16px;margin:0 0 6px}#grid .tile-desc{min-height:0;margin:4px 0 8px}#grid .tile-foot{margin-top:8px}#grid .ek-action-file{grid-template-columns:1fr}#grid .third-accesses{grid-column:1/-1}#grid .ek-action-group[hidden]{display:none!important}#grid .tile-body{padding:16px}#grid .button:disabled{opacity:.55;cursor:default}#grid .ek-destination{padding:6px 8px}#grid .tile-family{font-size:12px;color:var(--ldh-muted);margin:4px 0 8px}main>header{margin-bottom:10px}main>#status{margin:8px 0 12px}@media(max-width:600px){#grid.gallery{grid-template-columns:1fr;gap:12px}#grid .tile-body{padding:12px}}
+</style><body><div class="eskala-direccion-band"><img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77"><nav aria-label="Acciones de Dirección"><span id="directorLoading" class="eskala-director-loading" role="status" aria-live="polite">Cargando biblioteca…</span><button id="refresh" type="button">Actualizar</button></nav></div><main><header><div><h1>Biblioteca · Dirección</h1><p>Diseños recibidos de la central</p></div></header><p id="demo" class="warn" hidden>Biblioteca sincronizada en GitHub. Los archivos son públicos.</p><input id="search" placeholder="Buscar diseño…"><p id="status" role="status"></p><div id="grid" class="gallery"></div></main><script src="distribucion.js?v=180"></script><script>
 const D=window.FusionDistribution, grid=document.getElementById('grid'), status=document.getElementById('status'), search=document.getElementById('search');document.getElementById('demo').hidden=true;let rows=[],loadSequence=0, loaded=false,loading=false;D.configureStoredAdmin?.();const preview=new URLSearchParams(location.search).get('preview')==='central';if(preview){document.querySelector('header h1').textContent='Biblioteca · Dirección (prueba desde Central)';}
 function askShareDetails(){
  return new Promise(resolve=>{
@@ -38,18 +112,18 @@ function askShareDetails(){
 function render(){
  grid.replaceChildren();
  for(const m of rows.filter(x=>x.nombre.toLowerCase().includes(search.value.toLowerCase()))){
-  const a=document.createElement('article');
+  const a=document.createElement('article');a.className='tile';const cover=document.createElement('div');cover.className='cover';
   if(m.miniatura){
    const img=document.createElement('img');img.alt='';
    img.onerror=()=>{const p=document.createElement('div');p.className='placeholder';p.textContent='Vista 3D';img.replaceWith(p)};
-   img.src=new URL(m.miniatura,location.href).href;a.append(img);
-  }else{const p=document.createElement('div');p.className='placeholder';p.textContent='◇';a.append(p)}
-  const s=document.createElement('section'),h=document.createElement('h2');h.textContent=m.nombre;s.append(h);
-  const p=document.createElement('p');p.textContent=m.descripcion||m.categoria||'';s.append(p);
+   img.loading='lazy';img.alt='Miniatura de '+m.nombre;img.src=new URL(m.miniatura,location.href).href;cover.append(img);
+  }else{const p=document.createElement('div');p.className='placeholder';p.textContent='◇';cover.append(p)}const chip=document.createElement('span');chip.className='type-chip';chip.textContent='GLB · 3D';cover.append(chip);a.append(cover);
+  const s=document.createElement('div'),h=document.createElement('h3');s.className='tile-body';h.textContent=m.nombre;h.title=m.nombre;s.append(h);const destinations=document.createElement('div');destinations.className='ek-destinations';s.append(destinations);const foot=document.createElement('div');foot.className='tile-foot ek-action-groups';
+  const p=document.createElement('p');p.className='tile-desc';p.textContent=m.descripcion||'';if(p.textContent)s.append(p);const family=document.createElement('div');family.className='tile-family';family.textContent='Familia · '+(m.categoria||'Sin familia');s.append(family);
   const third=document.createElement('div');
-  Object.assign(third.style,{display:'grid',gap:'7px',margin:'8px 0 12px'});
-  const thirdTitle=document.createElement('strong');thirdTitle.textContent='Accesos a terceros';third.append(thirdTitle);
-  const thirdShare=document.createElement('div');Object.assign(thirdShare.style,{display:'flex',gap:'6px',flexWrap:'wrap'});
+  third.className='ek-action-group ek-action-third';third.hidden=true;
+  const thirdTitle=document.createElement('strong');thirdTitle.className='ek-action-heading';thirdTitle.textContent='↗  Terceros';third.append(thirdTitle);
+  
   const whatsapp=document.createElement('button');whatsapp.textContent='WhatsApp';
   whatsapp.onclick=async()=>{
     const details=await askShareDetails();if(!details)return;
@@ -69,37 +143,35 @@ function render(){
     }catch(e){status.textContent=e.message}
     finally{email.disabled=false}
   };
-  const copy=document.createElement('button');copy.textContent='Copiar enlace';copy.onclick=async()=>{const details=await askShareDetails();if(!details)return;try{const url=await D.share(m.id,'direction',details.hours,details.recipient);try{await navigator.clipboard.writeText(url);status.textContent='Enlace copiado'}catch{prompt('Enlace para terceros',url)}await loadThird()}catch(e){status.textContent=e.message}};thirdShare.append(copy,whatsapp,email);third.append(thirdShare);
-  const thirdBody=document.createElement('div');thirdBody.textContent='Comprobando accesos…';third.append(thirdBody);s.append(third);
+  const copy=document.createElement('button');copy.textContent='Copiar enlace';copy.onclick=async()=>{const details=await askShareDetails();if(!details)return;try{const url=await D.share(m.id,'direction',details.hours,details.recipient);try{await navigator.clipboard.writeText(url);status.textContent='Enlace copiado'}catch{prompt('Enlace para terceros',url)}await loadThird()}catch(e){status.textContent=e.message}};for(const b of [copy,whatsapp,email]){b.className='button secondary small';third.append(b)}
+  const thirdBody=document.createElement('div');thirdBody.className='third-accesses';thirdBody.textContent='Comprobando accesos…';third.append(thirdBody);foot.append(third);const thirdStatus=document.createElement('button');thirdStatus.className='ek-destination';thirdStatus.dataset.kind='unknown';thirdStatus.textContent='Terceros · consultando…';destinations.append(thirdStatus);
 
   async function loadThird(){
    try{
     const list=(await D.listThirdParty(m.id,true,preview?'all':'direction')).filter(row=>row.origin==='direction');
-    thirdBody.replaceChildren();
+    thirdBody.replaceChildren();thirdStatus.dataset.kind=list.length?'third':'none';thirdStatus.textContent=list.length?'Terceros · '+list.length+' activo'+(list.length===1?'':'s'):'Terceros · sin accesos';
     if(!list.length){
       const empty=document.createElement('span');empty.textContent='Sin accesos a terceros';empty.style.color='#aabbd1';thirdBody.append(empty);return;
     }
     for(const row of list){
       const line=document.createElement('div');
-      Object.assign(line.style,{display:'flex',alignItems:'center',gap:'6px',flexWrap:'wrap',padding:'7px 0',borderBottom:'1px solid #2e435a'});
+      line.className='third-access-row';
       const label=document.createElement('span');
-      label.textContent=(row.recipient||'Destinatario sin nombre')+' · ACTIVO · '+(row.remaining||'');
-      label.style.flex='1';label.style.minWidth='150px';
-      line.append(label);
-      const disable=document.createElement('button');disable.textContent='Desactivar a terceros';
+      label.className='who';label.textContent=row.recipient||'Destinatario sin nombre';const state=document.createElement('span');state.className='state active';state.textContent='ACTIVO · '+(row.remaining||'');line.append(label,state);
+      const disable=document.createElement('button');disable.className='button ghost small';disable.textContent='Desactivar a terceros';
       disable.onclick=async()=>{try{await D.deactivateThirdPartyAccess(row.id,'direction');await loadThird()}catch(e){status.textContent=e.message}};
       if(row.origin==='direction'&&!preview)line.append(disable);thirdBody.append(line);
     }
-   }catch(e){thirdBody.textContent='No se han podido consultar los accesos. '+e.message}
+   }catch(e){thirdStatus.dataset.kind='unknown';thirdStatus.textContent='Terceros · no comprobado';thirdBody.textContent='No se han podido consultar los accesos. '+e.message}
   }
   loadThird();
   const timer=setInterval(()=>{if(a.isConnected&&!document.hidden)loadThird();else if(!a.isConnected)clearInterval(timer)},20000);
 
-  const actions=document.createElement('div');actions.className='actions';
-  const open=document.createElement('a');open.href=D.viewer(m.id,preview?'director-preview':'director');open.textContent='Abrir diseño';actions.append(open);
-  const remove=document.createElement('button');remove.textContent='Quitar de mi biblioteca';
+  const actions=document.createElement('div');actions.className='ek-action-group ek-action-file';actions.hidden=true;const heading=document.createElement('div');heading.className='ek-action-heading';heading.textContent='Archivo · acciones';actions.append(heading);
+  const open=document.createElement('a');open.href=D.viewer(m.id,preview?'director-preview':'director');open.className='button secondary small';open.textContent='Abrir diseño';actions.append(open);
+  const remove=document.createElement('button');remove.className='button ghost small';remove.textContent='Quitar de mi biblioteca';
   remove.onclick=async()=>{if(!confirm('¿Quitar '+m.nombre+' de tu biblioteca de Dirección?\n\nLa Central conservará el diseño original.'))return;try{await D.setStatus(m.id,'inactive','director');await load();status.textContent='Diseño retirado de Dirección. La Central ya lo mostrará como no enviado.';}catch(e){status.textContent=e.message}};
-  actions.append(remove);s.append(actions);if(preview){thirdShare.querySelectorAll('button').forEach(b=>{b.disabled=true;b.title='Vista de prueba: no modifica permisos de Dirección'});remove.disabled=true;}a.append(s);grid.append(a);
+  actions.append(remove);foot.append(actions);const fileStatus=document.createElement('button');fileStatus.className='ek-destination';fileStatus.textContent='Archivo · acciones';destinations.append(fileStatus);for(const [btn,group] of [[thirdStatus,third],[fileStatus,actions]]){btn.type='button';btn.setAttribute('aria-expanded','false');btn.onclick=()=>{const show=group.hidden;for(const [other,panel] of [[thirdStatus,third],[fileStatus,actions]]){panel.hidden=true;other.setAttribute('aria-expanded','false')}group.hidden=!show;btn.setAttribute('aria-expanded',String(show));foot.hidden=!show;};}foot.hidden=true;s.append(foot);if(preview){for(const b of [copy,whatsapp,email]){b.disabled=true;b.title='Vista de prueba: no modifica permisos de Dirección'}remove.disabled=true;}a.append(s);grid.append(a);
  }
 }
 async function showDeviceRequest(){if(preview)return;const ready=await D.deviceServiceReady().catch(()=>false);if(!ready)return;const current=await D.directionDeviceStatus();if(current.status==='approved'){status.textContent='Dispositivo autorizado. Pulsa Actualizar.';return}status.replaceChildren();const t=document.createElement('span');t.textContent=current.status==='revoked'?'Autorización retirada. Contacta con Central.':current.status==='pending'?'Solicitud pendiente · código '+current.id.slice(0,8):'Este dispositivo necesita autorización de Central.';status.append(t);if(current.status==='unknown'){const b=document.createElement('button');b.textContent='Solicitar acceso';b.style.marginLeft='10px';b.onclick=async()=>{const label=prompt('Nombre del dispositivo para identificarlo en Central','Dirección');if(!label)return;try{await D.directionDeviceRequest(label);await showDeviceRequest()}catch(e){status.textContent=e.message}};status.append(b)}}
