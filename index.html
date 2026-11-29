@@ -4021,6 +4021,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
 </style><style>.github-state{cursor:pointer;font-weight:700;white-space:normal;text-align:left;border:1px solid #738095;background:#172235;color:#e1e8f2}.github-state[data-state="connected"]{border-color:#43996b;color:#a1efbc;background:#173527}.github-state[data-state="disconnected"]{border-color:#c16b60;color:#ffd0c5;background:#422521}.github-state[data-state="checking"],.github-state[data-state="unknown"]{border-color:#b8a15b;color:#ffdf91;background:#38311e}.github-state:focus-visible{outline:2px solid #85c9ff;outline-offset:3px}</style>
 <style id="eskala-card-accordion">.ek-destinations{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ek-destinations .ek-destination{display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;line-height:1.3;min-width:0;cursor:pointer}.ek-destinations .ek-destination::after{content:"▾";flex:none;font-size:14px}.ek-destinations .ek-destination[aria-expanded="true"]::after{content:"▴"}.ek-destinations .ek-destination[aria-expanded="true"]{outline:1px solid currentColor;outline-offset:1px}.ek-destinations .ek-destination:focus-visible{outline:2px solid #fff;outline-offset:2px}.tile-foot.ek-action-groups[hidden],.tile-foot .ek-action-group[hidden]{display:none!important}.gallery{align-items:start}.ek-destinations .ek-destination:hover{filter:brightness(1.18)}</style>
 <style id="eskala-compact-home">.top-right{flex-wrap:wrap;justify-content:flex-end}.top-right .library-state{cursor:pointer;font-weight:650;color:inherit;background:#172435;border:1px solid #405773;white-space:normal}.top-right .library-state .ok{color:#a1efbc}.top-right .library-state:hover{border-color:#85c9ff}.top-right .library-state:focus-visible{outline:2px solid #85c9ff;outline-offset:2px}#addDesignHeader[hidden]{display:none!important}#view-biblioteca .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}#view-biblioteca .stat{padding:9px 14px;border-radius:9px;min-width:0}#view-biblioteca .stat .number{font-size:23px}#view-biblioteca .stats .stat:last-child{grid-column:auto}.ek-maintenance{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:10px}.ek-maintenance summary{cursor:pointer;color:var(--muted);font-weight:600}.ek-maintenance[open] summary{margin-bottom:12px}@media(max-width:650px){.top-right{justify-content:flex-start}.top-right .library-state{max-width:100%}#view-biblioteca .stat{padding:7px}#view-biblioteca .stat .number{font-size:17px}#view-biblioteca .stat .muted{font-size:11px;overflow-wrap:anywhere}}</style>
+<style>.family-stat-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.family-stat-row #manageFamilies{margin:0;white-space:normal;font-size:12px;padding:5px 9px}.sidebar-add-design{font-weight:650} @media(max-width:650px){.family-stat-row #manageFamilies{font-size:11px;padding:4px;line-height:1.2}}</style>
 </head>
 <body>
 <!-- ESKALA: cabecera corporativa compartida. Los controles conservan data-view. -->
@@ -4029,8 +4030,8 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
     <img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77" />
   </div>
   <nav class="eskala-corpnav" aria-label="Módulos de ESKALA Studio">
-    <a id="backGestionTaller" href="https://tallermantenimiento.github.io/GESTION-TALLER-V2/" target="_top" class="eskala-back-menu" hidden>← Volver al menú</a>
-    <button type="button" data-view="biblioteca" class="active"><span aria-hidden="true">▦</span> Biblioteca</button>
+    <a id="backGestionTaller" href="https://tallermantenimiento.github.io/GESTION-TALLER-V2/" target="_top" class="eskala-back-menu" hidden>← Volver al menú LDH</a>
+    <button type="button" data-view="biblioteca" class="active"><span aria-hidden="true">▦</span> Biblioteca</button><button class="button small" id="addDesignHeader" type="button" data-goto="subir">＋ Añadir diseño</button>
     <button type="button" data-view="taller"><span aria-hidden="true">▤</span> Taller</button>
     <button type="button" data-view="materiales"><span aria-hidden="true">◈</span> Materiales</button>
     
@@ -4040,7 +4041,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">◈</div><div><strong>ESKALA</strong><small>STUDIO · WEB</small><span class="eskala-sign">by Roman · <b>62</b> SESENTA&amp;DOS</span></div></div>
     <nav class="nav" aria-label="Secciones">
-      <button class="active" data-view="biblioteca"><span>▦</span> Mis diseños</button>
+      <button class="active" data-view="biblioteca"><span>▦</span> Mis diseños</button><button type="button" data-goto="subir" class="sidebar-add-design">＋ Añadir diseño</button>
       <button data-view="taller"><span>▤</span> Taller</button>
       <button data-view="materiales"><span>◈</span> Materiales realistas</button>
       
@@ -4048,12 +4049,12 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
     <div class="side-note"><b>◉ Preparado para Meta Quest 2</b><p>Esta web organiza los archivos GLB. El visor de las gafas leerá el catálogo compartido desde GitHub.</p></div>
   </aside>
   <main class="main">
-    <div class="top"><div><div class="kicker">Tu espacio de proyectos 3D</div><h1 id="pageTitle">Biblioteca de diseños</h1><div class="muted" id="pageSubtitle">Un lugar para todos tus proyectos 3D</div></div><div class="top-right"><button class="pill github-state" id="githubStatus" type="button" aria-live="polite" title="Abrir configuración de GitHub">◌ GitHub: comprobando</button><button class="pill library-state" id="refreshBtn" type="button" title="Actualizar biblioteca desde GitHub"><span id="connectionPill" aria-live="polite">○ Biblioteca: consultando</span> ↻</button><button class="button small" id="addDesignHeader" type="button" data-goto="subir">＋ Añadir diseño</button></div></div>
+    <div class="top"><div><div class="kicker">Tu espacio de proyectos 3D</div><h1 id="pageTitle">Biblioteca de diseños</h1><div class="muted" id="pageSubtitle">Un lugar para todos tus proyectos 3D</div></div><div class="top-right"><button class="pill github-state" id="githubStatus" type="button" aria-live="polite" title="Abrir configuración de GitHub">◌ GitHub: comprobando</button><button class="pill library-state" id="refreshBtn" type="button" title="Actualizar biblioteca desde GitHub"><span id="connectionPill" aria-live="polite">○ Biblioteca: consultando</span> ↻</button></div></div>
     <section id="view-biblioteca">
 
-      <div class="stats"><div class="stat"><div class="number" id="statCount">0</div><div class="muted">Diseños guardados</div></div><div class="stat"><div class="number" id="statCategories">0</div><div class="muted">Familias</div></div><div class="stat"><div class="number" id="statSize">0 MB</div><div class="muted">Tamaño de modelos</div></div></div>
+      <div class="stats"><div class="stat"><div class="number" id="statCount">0</div><div class="muted">Diseños guardados</div></div><div class="stat"><div class="family-stat-row"><div><div class="number" id="statCategories">0</div><div class="muted">Familias</div></div><button id="manageFamilies" class="button secondary small" type="button">Gestionar familias</button></div></div><div class="stat"><div class="number" id="statSize">0 MB</div><div class="muted">Tamaño de modelos</div></div></div>
       <div class="toolbar"><div><h2 style="margin:0">Todos los proyectos</h2><div class="muted tiny" id="repoLabel">Configura tu repositorio para ver la biblioteca</div></div><div class="filters"><input class="input search" id="searchInput" placeholder="Buscar por nombre..." aria-label="Buscar diseños"><select class="select" id="categoryFilter" aria-label="Filtrar categoría"><option value="">Todas las categorías</option></select></div></div>
-      <p id="storageStatus" class="muted tiny" role="status" style="margin:0 0 12px">Almacenamiento pendiente de comprobar.</p><button id="manageFamilies" class="button secondary small" type="button" style="margin:0 0 12px">Gestionar familias</button>
+      <p id="storageStatus" class="muted tiny" role="status" style="margin:0 0 12px">Almacenamiento pendiente de comprobar.</p>
       <div id="gallery" class="gallery"></div>
       <div id="emptyLibrary" class="empty"><div class="symbol">⬡</div><strong>Tu biblioteca está lista para empezar</strong><p>Conecta GitHub y sube tu primer diseño GLB.</p><button class="button secondary" data-goto="configuracion" type="button">Configurar GitHub</button></div>
     </section>
@@ -4765,7 +4766,7 @@ function render(){
         const direct=(Array.isArray(d.tabletJobs)?d.tabletJobs:[]).some(j=>j.design===m.id);
         if(assigned){dest(workshopStatus,'assigned','Adjudicado · '+names.join(', '));assign.textContent='Gestionar adjudicación';tabletBtn.textContent='En Terminal · adjudicado';tabletBtn.disabled=true;tabletBtn.dataset.mode='assigned';}
         else if(direct){dest(workshopStatus,'tablet','Pendiente de adjudicar');assign.textContent='Adjudicar a operario';tabletBtn.textContent='Retirar de Terminal';tabletBtn.disabled=false;tabletBtn.dataset.mode='remove';}
-        else{dest(workshopStatus,'none','Sin gestionar');assign.textContent='Adjudicar a operario';tabletBtn.textContent='Enviar a Terminal';tabletBtn.disabled=false;tabletBtn.dataset.mode='add';}
+        else{dest(workshopStatus,'none','Sin gestionar en taller');assign.textContent='Adjudicar a operario';tabletBtn.textContent='Enviar a Terminal';tabletBtn.disabled=false;tabletBtn.dataset.mode='add';}
       }catch(e){dest(workshopStatus,'unknown','Taller · no comprobado');tabletBtn.textContent='Terminal no disponible';tabletBtn.disabled=true;tabletBtn.title=e.message}
     }
     tabletBtn.onclick=async()=>{
