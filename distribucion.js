@@ -243,7 +243,7 @@
    return days+' d'+(rest?' '+rest+' h':'');
  }
  async function listThirdParty(designId,force=false,scope='all'){
-   if(await permissionsLive()){const role=scope==='direction'?'direction':'central';if(role==='central')await ensureCentral(false);let data;try{data=await permission('/shares/list',{designId},role)}catch(e){if(role==='central'&&e.status===403)throw Error('Sesión de Central no válida. Pulsa Autorizar Central.');throw e}return data.accesses.filter(a=>a.effectiveStatus==='active').map(a=>({...a,remaining:thirdPartyRemaining(a)}));}
+   if(await permissionsLive()){const role=scope==='direction'?'direction':'central';if(role==='central')await ensureCentral(false);let data;try{data=await permission('/shares/list',{designId},role)}catch(e){if(role==='central'&&e.status===403)throw Error('Sesión de Central no válida. Pulsa Autorizar Central.');throw e}return data.accesses.filter(a=>a.effectiveStatus==='active'&&(scope!=='direction'||a.origin==='direction')).map(a=>({...a,remaining:thirdPartyRemaining(a)}));}
    const data=await readThird(force),now=Date.now();
    return data.accesses
      .filter(a=>a&&a.designId===designId&&thirdPartyState(a,now)==='active')
