@@ -4048,8 +4048,11 @@ body{color:#172b43}.main>.top .kicker,.main>.top .muted,.main .toolbar .muted,#s
 #view-biblioteca .gallery{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-items:start;gap:12px}
 #view-biblioteca .gallery>.tile{height:auto;align-self:start;min-width:0;max-width:100%}
 #view-biblioteca .gallery>.tile:hover{transform:none}
-#view-biblioteca .gallery>.tile>.cover{height:clamp(145px,46vw,235px);flex:0 0 auto}
-#view-biblioteca .gallery>.tile>.tile-body{padding:12px;flex:0 0 auto}
+#view-biblioteca .gallery>.tile>.cover{height:clamp(145px,46vw,235px);flex:0 0 auto;position:relative;display:block;overflow:hidden;min-width:0;min-height:0;isolation:isolate}
+#view-biblioteca .gallery>.tile>.cover>img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:cover;z-index:0}
+#view-biblioteca .gallery>.tile>.cover>.fallback{position:absolute;inset:0;display:grid;place-items:center}
+#view-biblioteca .gallery>.tile>.cover>.type-chip{z-index:1}
+#view-biblioteca .gallery>.tile>.tile-body{position:relative;z-index:1;padding:12px;flex:0 0 auto;background:var(--ldh-card-gradient);min-height:0}
 #view-biblioteca .tile-body h3{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
 #view-biblioteca .tile-desc{min-height:0;margin:5px 0 8px}
 #view-biblioteca .gallery>.tile>.tile-body>.tile-family{margin-top:4px;padding-top:0;min-width:0}
