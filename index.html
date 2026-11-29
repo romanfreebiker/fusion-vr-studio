@@ -4018,7 +4018,8 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
 .ek-assignment-actions{display:flex;gap:8px;flex-wrap:wrap}.ek-assignment-actions .button{flex:1;min-height:42px}.ek-assignment-actions .ek-assignment-save{background:#205447;border-color:#47846e;color:#f1fff8}.ek-assignment-actions .ek-assignment-remove{background:#453034;border-color:#80535a;color:#ffd0d0}
 .ek-assignment-new{border-top:1px solid #40566c;padding-top:12px;display:grid;gap:8px}.ek-assignment-new h3{margin:0;font-size:16px}.ek-assignment-new .ek-assignment-form{padding:12px 0 0}
 @media(max-width:550px){.ek-assignment-content{padding:10px}.ek-assignment-header{padding:12px}.ek-assignment-header h2{font-size:18px}}
-</style></head>
+</style><style>.github-state{cursor:pointer;font-weight:700;white-space:normal;text-align:left;border:1px solid #738095;background:#172235;color:#e1e8f2}.github-state[data-state="connected"]{border-color:#43996b;color:#a1efbc;background:#173527}.github-state[data-state="disconnected"]{border-color:#c16b60;color:#ffd0c5;background:#422521}.github-state[data-state="checking"],.github-state[data-state="unknown"]{border-color:#b8a15b;color:#ffdf91;background:#38311e}.github-state:focus-visible{outline:2px solid #85c9ff;outline-offset:3px}</style>
+</head>
 <body>
 <!-- ESKALA: cabecera corporativa compartida. Los controles conservan data-view. -->
 <header class="eskala-corpbar" role="banner">
@@ -4045,7 +4046,7 @@ dialog.eskala-board-dialog{width:min(1500px,96vw)!important;max-width:96vw;max-h
     <div class="side-note"><b>◉ Preparado para Meta Quest 2</b><p>Esta web organiza los archivos GLB. El visor de las gafas leerá el catálogo compartido desde GitHub.</p></div>
   </aside>
   <main class="main">
-    <div class="top"><div><div class="kicker">Tu espacio de proyectos 3D</div><h1 id="pageTitle">Biblioteca de diseños</h1><div class="muted" id="pageSubtitle">Un lugar para todos tus proyectos 3D</div></div><div class="top-right"><span class="pill" id="connectionPill">○ Sin conectar</span><button class="button secondary small" id="refreshBtn" type="button">↻ Actualizar</button></div></div>
+    <div class="top"><div><div class="kicker">Tu espacio de proyectos 3D</div><h1 id="pageTitle">Biblioteca de diseños</h1><div class="muted" id="pageSubtitle">Un lugar para todos tus proyectos 3D</div></div><div class="top-right"><button class="pill github-state" id="githubStatus" type="button" aria-live="polite" title="Abrir configuración de GitHub">◌ GitHub: comprobando</button><span class="pill" id="connectionPill">○ Biblioteca: consultando</span><button class="button secondary small" id="refreshBtn" type="button">↻ Actualizar</button></div></div>
     <section id="view-biblioteca">
       <div class="hero"><div><div class="kicker">ESKALA · HOME + WORK</div><h2>Diseña donde quieras.<br>Visítalo en realidad virtual.</h2><p>Guarda tus diseños en una biblioteca común y accede desde cualquier ordenador mediante el mismo enlace.</p><button class="button" type="button" data-goto="subir" style="margin-top:14px">＋ Añadir diseño</button></div><div class="hero-art" aria-hidden="true">◈</div></div>
       <div class="stats"><div class="stat"><div class="number" id="statCount">0</div><div class="muted">Diseños guardados</div></div><div class="stat"><div class="number" id="statCategories">0</div><div class="muted">Familias</div></div><div class="stat"><div class="number" id="statSize">0 MB</div><div class="muted">Tamaño de modelos</div></div></div>
@@ -4173,6 +4174,13 @@ FusionDistribution.configureAdmin(()=>state.token);
 const authOrigin='https://fusion-vr-studio-roman-auth.independentoffer16.chatgpt.site';
 const authKey='fusion-vr-studio-auth-v1';
 const rememberInput=$('rememberGitHub');
+const trustKey=authKey+'-trusted';
+function trustedDevice(){try{return localStorage.getItem(trustKey)==='yes'}catch{return false}}
+function saveTrust(value){try{if(value)localStorage.setItem(trustKey,'yes');else localStorage.removeItem(trustKey)}catch{}}
+rememberInput.checked=trustedDevice();
+let githubVerification='unknown';
+function paintGitHub(){const p=$('githubStatus');const active=!!state.token&&Date.now()<state.tokenExpiresAt;const mode=active?githubVerification:'disconnected';p.dataset.state=mode;p.textContent=mode==='connected'?'✓ GitHub conectado · '+state.owner:mode==='checking'?'◌ GitHub: comprobando':mode==='unknown'?'! GitHub: sin verificar':'✕ GitHub desconectado · Conectar';p.title=active?'Autorización hasta '+new Date(state.tokenExpiresAt).toLocaleString('es-ES')+' · Abrir configuración':'Abrir configuración para conectar GitHub';}
+$('githubStatus').addEventListener('click',()=>{postAuthView=state.activeView||'biblioteca';nav('configuracion')});
 let authWindow=null, authState=null, sessionExpiry=null;
 let postAuthView='subir';
 // Nunca incluir un token en los archivos públicos de GitHub. La autorización
@@ -4191,6 +4199,7 @@ function clearStoredAuth(){
 }
 function updateAuthUI(){
   const hasAuth=!!state.token&&Date.now()<state.tokenExpiresAt;
+  paintGitHub();
   $('connectGitHub').hidden=hasAuth;
   $('disconnectGitHub').hidden=!hasAuth;
   const expiration=hasAuth?new Date(state.tokenExpiresAt).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}):'';
@@ -4203,7 +4212,8 @@ function disconnectGitHub(message='Sesión de GitHub cerrada.'){
   state.token='';
   state.tokenExpiresAt=0;
   clearStoredAuth();
-  rememberInput.checked=false;
+  githubVerification='unknown';
+  rememberInput.checked=trustedDevice();
   updateAuthUI();
   setConnection('Biblioteca disponible · sin autorización');
   render();
@@ -4214,7 +4224,7 @@ function scheduleExpiry(){
   if(!state.token)return;
   const left=state.tokenExpiresAt-Date.now();
   if(left<=0){disconnectGitHub('La autorización ha caducado. Vuelve a conectar GitHub.');return;}
-  sessionExpiry=setTimeout(()=>disconnectGitHub('La autorización de GitHub ha caducado. Vuelve a conectar para subir diseños.'),Math.min(left,2147483647));
+  sessionExpiry=setTimeout(scheduleExpiry,Math.min(left,2147483647));
 }
 function persistAuth(){
   if(!state.token||Date.now()>=state.tokenExpiresAt)return;
@@ -4231,6 +4241,7 @@ function persistAuth(){
 function setAuth(token,expiresAt){
   state.token=token;
   state.tokenExpiresAt=expiresAt;
+  githubVerification='checking';
   scheduleExpiry();
   persistAuth();
   updateAuthUI();
@@ -4248,7 +4259,8 @@ function restoreAuth(){
   if(!candidateValid(local))storageRemove(localStorage);
   if(!candidateValid(perTab))storageRemove(sessionStorage);
   if(!chosen){updateAuthUI();return false;}
-  rememberInput.checked=chosen===local;
+  rememberInput.checked=chosen===local||trustedDevice();
+  if(chosen===local)saveTrust(true);
   setAuth(chosen.token,chosen.expiresAt);
   status('settingsStatus','Conexión recuperada. No necesitas introducir otro código.','good');
   return true;
@@ -4256,6 +4268,7 @@ function restoreAuth(){
 async function validateRestoredAuth(){
   if(!state.token)return;
   const token=state.token;
+  githubVerification='checking';paintGitHub();
   try{
     const res=await fetch('https://api.github.com/user',{
       headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+token},
@@ -4273,11 +4286,13 @@ async function validateRestoredAuth(){
         disconnectGitHub('La autorización corresponde a otra cuenta. Conecta '+state.owner+'.');
         return;
       }
+      githubVerification='connected';paintGitHub();
       status('settingsStatus','Conectado como '+user.login+'. Puedes subir diseños sin introducir un código nuevo.','good');
-    }
-  }catch{ /* Sin conexión: se validará al siguiente uso. */}
+    }else{githubVerification='unknown';paintGitHub();}
+  }catch{if(state.token===token){githubVerification='unknown';paintGitHub();}}
 }
 rememberInput.addEventListener('change',()=>{
+  saveTrust(rememberInput.checked);
   if(state.token)persistAuth();
   else updateAuthUI();
 });
@@ -4298,14 +4313,15 @@ window.addEventListener('message',event=>{
   // Las autorizaciones de GitHub caducan. Si el servidor no informa duración,
   // se recuerda durante un máximo conservador de 8 horas.
   const seconds=Number(data.expiresIn);
-  const lifetime=Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):28800;
+  const lifetime=Number.isFinite(seconds)&&seconds>0&&seconds*1000<8640000000000000-Date.now()?seconds:28800;
   setAuth(data.token,Date.now()+lifetime*1000);
+  validateRestoredAuth();
   status('settingsStatus','GitHub conectado. '+(rememberInput.checked?'Se recordará mientras dure la autorización.':'Se mantendrá conectado en esta pestaña.'),'good');
   nav(postAuthView);
   postAuthView='subir';
   toast('GitHub conectado');
 });
-$('disconnectGitHub').addEventListener('click',()=>disconnectGitHub('Sesión de GitHub cerrada. Se ha borrado la autorización guardada.'));
+$('disconnectGitHub').addEventListener('click',()=>{saveTrust(false);disconnectGitHub('Sesión de GitHub cerrada. Se ha borrado la autorización guardada.');});
 function setConnection(text,ok=false){const p=$('connectionPill');p.textContent=(ok?'● ':'○ ')+text;p.classList.toggle('ok',ok)}
 function repoUrl(){return `https://api.github.com/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}`}
 function request(method,path,payload=null,missingOk=false,asBlob=false,ref=state.branch){
@@ -5004,6 +5020,8 @@ const authRestored=restoreAuth();
 render();
 if(state.owner&&state.repo){$('repoLabel').textContent=state.owner+'/'+state.repo+' · '+state.branch;refresh()}
 if(authRestored)validateRestoredAuth();
+window.addEventListener('online',()=>{if(state.token)validateRestoredAuth()});
+window.addEventListener('focus',()=>{if(state.token&&githubVerification==='unknown')validateRestoredAuth()});
 })();
 </script>
 <script>
