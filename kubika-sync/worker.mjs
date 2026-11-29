@@ -26,7 +26,7 @@ function response(body, status = 200, headers = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Kubika-Pair, X-Kubika-Target',
     ...headers
   }});
 }
@@ -45,9 +45,31 @@ export default {
     if (path === '/health' && request.method === 'GET') {
       return json({ready: Boolean(env.CENTRAL_KEY)}, env.CENTRAL_KEY ? 200 : 503);
     }
-    if (path === '/capture' && request.method === 'POST') {
+    if (path === '/pair' && request.method === 'POST') {
       if (!env.CENTRAL_KEY) return response(null, 503);
       if (!authorized(request, env.CENTRAL_KEY)) return response(null, 401);
+      const id = token();
+      const admin = token();
+      const invitation = token();
+      const phone = token();
+      const expires = Date.now() + 10 * 60 * 1000;
+      const result = await pairing(env, id).fetch('https://capture/pair/init', {
+        method: 'POST', body: JSON.stringify({admin, invitation, phone, expires})
+      });
+      return result.ok ? json({id, admin, invitation, expires}, 201) : response(null, 503);
+    }
+    const pair = /^\/pair\/([a-f0-9]{64})\/(join|phone|central|target)$/.exec(path);
+    if (pair) return pairing(env, pair[1]).fetch(new Request('https://capture/pair/' + pair[2], request));
+    if (path === '/capture' && request.method === 'POST') {
+      if (!env.CENTRAL_KEY) return response(null, 503);
+      if (!authorized(request, env.CENTRAL_KEY)) {
+        const id = request.headers.get('X-Kubika-Pair') || '';
+        if (!tokenPattern.test(id)) return response(null, 401);
+        const check = await pairing(env, id).fetch('https://capture/pair/central', {
+          headers: {'Authorization': request.headers.get('Authorization') || ''}
+        });
+        if (!check.ok || !(await check.json()).joined) return response(null, 401);
+      }
       const id = token();
       const receiver = token();
       const sender = token();
@@ -73,6 +95,10 @@ export default {
   }
 };
 
+function pairing(env, id) {
+  return env.CAPTURES.get(env.CAPTURES.idFromName('pair:' + id));
+}
+
 export class Capture {
   constructor(ctx) {
     this.storage = ctx.storage;
@@ -80,6 +106,7 @@ export class Capture {
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/pair/')) return this.pair(request, path.slice(6));
     if (path === '/init' && request.method === 'POST') {
       const meta = await request.json();
       await this.storage.setAlarm(meta.expires);
@@ -152,7 +179,56 @@ export class Capture {
     });
   }
 
+  async pair(request, action) {
+    const method = request.method;
+    if (action === 'init' && method === 'POST') {
+      const info = await request.json();
+      await this.storage.setAlarm(info.expires);
+      await this.storage.put('pair', info);
+      return response(null, 201);
+    }
+    return this.storage.transaction(async tx => {
+      const info = await tx.get('pair');
+      if (!info || (!info.joined && Date.now() >= info.expires)) return response(null, 410);
+      if (action === 'join' && method === 'POST') {
+        if (!authorized(request, info.invitation)) return response(null, 401);
+        if (info.joined) return response(null, 409);
+        info.joined = true;
+        delete info.invitation;
+        await tx.put('pair', info);
+        return json({phone: info.phone});
+      }
+      if (action === 'phone' && method === 'GET') {
+        if (!authorized(request, info.phone) || !info.joined) return response(null, 401);
+        const target = await tx.get('target');
+        return json(target?.expires > Date.now() ? target : null);
+      }
+      if (!authorized(request, info.admin)) return response(null, 401);
+      if (action === 'central' && method === 'GET') return json({joined: Boolean(info.joined)});
+      if (action === 'central' && method === 'DELETE') {
+        await tx.delete(['pair', 'target']);
+        return response(null, 204);
+      }
+      if (action === 'target' && method === 'DELETE') {
+        const target = await tx.get('target');
+        if (target?.id === request.headers.get('X-Kubika-Target')) await tx.delete('target');
+        return response(null, 204);
+      }
+      if (action === 'target' && method === 'PUT') {
+        if (!info.joined) return response(null, 409);
+        const {id, sender, expires, name} = await request.json();
+        if (!tokenPattern.test(id) || !tokenPattern.test(sender) ||
+            !Number.isFinite(expires) || expires <= Date.now() || expires > Date.now() + ttl ||
+            typeof name !== 'string' || name.length > 120) return response(null, 400);
+        await tx.put('target', {id, sender, expires, name});
+        return response(null, 204);
+      }
+      return response(null, 405);
+    });
+  }
+
   async alarm() {
+    if ((await this.storage.get('pair'))?.joined) return;
     await this.storage.deleteAll();
   }
 }
