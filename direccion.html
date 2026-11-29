@@ -74,7 +74,7 @@ function render(){
 
   async function loadThird(){
    try{
-    const list=await D.listThirdParty(m.id,true,preview?'all':'direction');
+    const list=(await D.listThirdParty(m.id,true,preview?'all':'direction')).filter(row=>row.origin==='direction');
     thirdBody.replaceChildren();
     if(!list.length){
       const empty=document.createElement('span');empty.textContent='Sin accesos a terceros';empty.style.color='#aabbd1';thirdBody.append(empty);return;
@@ -83,8 +83,7 @@ function render(){
       const line=document.createElement('div');
       Object.assign(line.style,{display:'flex',alignItems:'center',gap:'6px',flexWrap:'wrap',padding:'7px 0',borderBottom:'1px solid #2e435a'});
       const label=document.createElement('span');
-      const originLabel=row.origin==='direction'?'Desde Dirección':row.origin==='central'?'Desde Central':'Origen anterior';
-      label.textContent=row.recipient+' · '+originLabel+' · ACTIVO · '+(row.remaining||'');
+      label.textContent=(row.recipient||'Destinatario sin nombre')+' · ACTIVO · '+(row.remaining||'');
       label.style.flex='1';label.style.minWidth='150px';
       line.append(label);
       const disable=document.createElement('button');disable.textContent='Desactivar a terceros';
