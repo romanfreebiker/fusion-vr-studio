@@ -340,7 +340,7 @@
      }
    }catch{}
  }
- async function list(role,force=false){if(role==='director'&&await permissionsLive()){const r=await permission('/direction/list',undefined,'direction');return r.modelos}const rows=await published(force);return role==='director'?rows.filter(m=>m.status==='active'):rows}
+ async function list(role,force=false){if(role==='director-preview'){await ensureCentral(false);const r=await permission('/direction/list',undefined,'central');return r.modelos}if(role==='director'&&await permissionsLive()){const r=await permission('/direction/list',undefined,'direction');return r.modelos}const rows=await published(force);return role==='director'?rows.filter(m=>m.status==='active'):rows}
  async function send(m){
    await write(rows=>{const next={...safe(m),status:'active',updated:new Date().toISOString()};const i=rows.findIndex(x=>x.id===m.id);if(i<0)rows.push(next);else rows[i]=next});
    clearHiddenDesign(m.id);
@@ -370,7 +370,7 @@
    clearHidden();
    return ids.length;
  }
- function viewer(id,role){const u=new URL('visor.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('diseno',id);u.searchParams.set('acceso',role);u.searchParams.set('v','157');return u}
+ function viewer(id,role){const u=new URL('visor.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('diseno',id);u.searchParams.set('acceso',role);u.searchParams.set('v','178');return u}
  async function authorizeDirectionShare(id,hours=24){
    return createThirdPartyAccess(id,'Enlace reutilizable autorizado por Central','','preapproved',hours,'direction');
  }
@@ -419,8 +419,8 @@
    return url;
  }
  async function activeViewerDesign(access,id,shareSecret=''){
-   if(!['director','invitado','demo-invitado'].includes(access))throw Error('Acceso no válido');
-   if(access==='director'){try{return (await list('director',true)).find(m=>m.id===id&&m.status==='active')||null}catch(e){if(e.status===403)return null;throw e}}
+   if(!['director','director-preview','invitado','demo-invitado'].includes(access))throw Error('Acceso no válido');
+   if(access==='director'||access==='director-preview'){try{return (await list(access,true)).find(m=>m.id===id&&m.status==='active')||null}catch(e){if(e.status===403)return null;throw e}}
    if(access==='demo-invitado'){if(await permissionsLive()){if((await permission('/session',undefined,'central')).role!=='central')return null;}return await catalogModel(id,true);}
    if(!await verifyThirdParty(id,shareSecret,true))return null;
    return await catalogModel(id,true);
