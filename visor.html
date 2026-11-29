@@ -49,7 +49,17 @@ html,body{width:100%;height:100%;overflow:hidden}
 #presentationBar>button,#presentationBar>select{box-sizing:border-box;grid-column:span 2;min-width:0;width:100%;min-height:36px;padding:6px 4px;font:600 12px system-ui;text-align:center;white-space:normal}
 @media(max-width:850px){#presentationBar{grid-template-columns:repeat(6,minmax(0,1fr))}#presentationBar>.eskala-presentation-identity{grid-column:span 3}#presentationBar>strong{grid-column:span 2}#presentationBar>span{grid-column:span 1}#presentationBar>button,#presentationBar>select{grid-column:span 2;font-size:11px;min-height:36px}}
 @media(max-height:450px) and (orientation:landscape){#presentationBar{grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}#presentationBar>.eskala-presentation-identity{grid-column:span 5}#presentationBar>strong{grid-column:span 5}#presentationBar>span{grid-column:span 2}#presentationBar>button,#presentationBar>select{min-height:30px;font-size:10px;padding:3px}}
-</style><body>
+</style>
+<style id="ldh-corporate-palette">/* LDH corporate palette — shared ESKALA interface, 2026-11-29 */
+:root{--ldh-bg:#e8eff6;--ldh-ink:#edf6ff;--ldh-muted:#9fb3d1;--ldh-accent:#38bdf8;--ldh-panel:#0b1629;--ldh-card:#0e1b31;--ldh-card2:#091323;--ldh-border:rgba(148,163,184,.24);--ldh-band:#071225;--ldh-bg-gradient:radial-gradient(980px 500px at 12% -8%,rgba(14,165,233,.075),transparent 62%),radial-gradient(820px 460px at 92% 2%,rgba(59,130,246,.055),transparent 60%),linear-gradient(135deg,#f3f7fb 0%,#e8eff6 48%,#f4f8fb 100%);--ldh-card-gradient:linear-gradient(180deg,#0f1b31,#060d19)}
+html{background:var(--ldh-bg)}
+body{background:var(--ldh-bg-gradient);color:#172b43}
+.eskala-corpbar,.eskala-direccion-band,.eskala-quest-band,.eskala-boot-band,#presentationBar{background:var(--ldh-band);color:var(--ldh-ink);border-bottom-color:var(--ldh-accent)}
+.eskala-corpnav button,.eskala-corpnav .eskala-back-menu,.eskala-direccion-band nav a,.eskala-direccion-band nav button,#presentationBar>button{background:linear-gradient(180deg,#10243d,#091323);border-color:#315674;color:var(--ldh-ink)}
+.eskala-corpnav button:hover,.eskala-direccion-band nav a:hover,.eskala-direccion-band nav button:hover,#presentationBar>button:hover{background:#14344d;border-color:var(--ldh-accent)}
+.eskala-corpnav button.active,#presentationBar>button[aria-pressed=true],#presentationBar>button.confirmed{background:#12445a;border-color:var(--ldh-accent);color:#fff}
+body{color:var(--ldh-ink)}header{background:#0b1629ee;border-color:#405773;color:var(--ldh-ink)}#presentationHint,#presentationStatus{background:#0b1629e8;color:var(--ldh-ink)}html.presentation-boot #presentationBoot:not([hidden]){background:var(--ldh-bg-gradient);color:#172b43}.boot-panel{background:var(--ldh-card-gradient);color:var(--ldh-ink)}.boot-track{background:#33445d}.boot-fill{background:#38bdf8}.boot-panel button{background:#162a43;color:var(--ldh-ink)}</style>
+<body>
 <div id="presentationBoot" role="status" aria-live="polite">
  <div class="eskala-boot-band" aria-label="Cabecera corporativa ESKALA">
   <img src="./assets/eskala-corporativa.webp?v=2" width="640" height="77" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos">
