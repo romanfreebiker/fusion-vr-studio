@@ -1,4 +1,4 @@
-// ESKALA — motor único de medición v148
+// ESKALA — motor único de medición v186
 export function createMeasurement(ctx){
 const {THREE,renderer,scene,controls,presentation,setPresentationMode,standardView,worldPerPixel,zoomAt}=ctx;
 let technicalMode=false,technicalOriginals=[],technicalEdges=[],technicalMaterial=null,technicalLineMaterial=null,dimensionLayer=null,dimensions=[],previousMeasureBackground=null;
@@ -48,14 +48,17 @@ function clearMeasures(){
 }
 let displayedSnap=null;
 function hideMeasureHover(){displayedSnap=null;if(measureHover)measureHover.hidden=true;if(snapLayer)snapLayer.replaceChildren();measureEvent=null;clearProvisional()}
+let previousMeasureProjection=null;
 function setMeasureMode(active,btn){
+ const entering=active&&!measureMode,leaving=!active&&measureMode;
+ if(entering){previousMeasureProjection=Boolean(ctx.camera.isOrthographicCamera);if(ctx.walkingMode)setPresentationMode(false);ctx.setProjection(true);}
  measureMode=active;controls.enabled=!ctx.walkingMode;btn?.setAttribute('aria-pressed',String(active));
  document.body.classList.toggle('measuring',active);renderer.domElement.style.setProperty('cursor',active?'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2721%27 height=%2721%27 viewBox=%270 0 21 21%27%3E%3Cpath d=%27M3 3L8 8M13 13L18 18M18 3L13 8M8 13L3 18%27 stroke=%27white%27 stroke-width=%273%27 fill=%27none%27/%3E%3Cpath d=%27M3 3L8 8M13 13L18 18M18 3L13 8M8 13L3 18%27 stroke=%27%230c2638%27 stroke-width=%271%27 fill=%27none%27/%3E%3C/svg%3E") 10 10, crosshair':'','important');if(!active)renderer.domElement.style.removeProperty('cursor');setTechnicalMode(active);
  if(!measureLabel){measureLabel=document.createElement('div');measureLabel.style.cssText='position:fixed;bottom:12px;left:12px;z-index:30;max-width:calc(100% - 24px);background:#142034ed;color:#7eeaff;padding:10px;border-radius:8px;pointer-events:none;font:13px system-ui';document.body.append(measureLabel)}
  if(!measureHover){measureHover=document.createElement('div');measureHover.className='measure-snap';measureHover.hidden=true;document.body.append(measureHover)}
  if(!snapLayer){snapLayer=document.createElement('div');snapLayer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:24';document.body.append(snapLayer)}
  measureLabel.hidden=!active;measureLabel.textContent=ctx.touchGuide?'Mango: mover mira · Un dedo: girar · Toque: fijar · Doble toque: reiniciar':'Clic: medir · Arrastrar: girar · Derecho: panear · Rueda: zoom';
- if(!active){cancelTouchMeasure();touchNavigation.clear();clearMeasures();hideMeasureHover()}
+ if(!active){cancelTouchMeasure();touchNavigation.clear();clearMeasures();hideMeasureHover();if(leaving&&previousMeasureProjection!==null){const restore=previousMeasureProjection;previousMeasureProjection=null;ctx.setProjection(restore);}}
 }
 function toggleMeasure(btn){
  if(!ctx.model)return;
