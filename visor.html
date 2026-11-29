@@ -69,6 +69,37 @@ body{color:var(--ldh-ink)}header{background:#0b1629ee;border-color:#405773;color
 #presentationBar.eskala-external-presentation>strong{grid-column:span 3;text-align:center;color:#edf6ff;font-size:clamp(12px,1.05vw,17px);font-weight:700;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:850px){#presentationBar.eskala-external-presentation>.eskala-presentation-identity{grid-column:span 3}#presentationBar.eskala-external-presentation>.eskala-external-label{grid-column:span 3}#presentationBar.eskala-external-presentation>strong{grid-column:1/-1;font-size:12px}}
 @media(max-height:450px) and (orientation:landscape){#presentationBar.eskala-external-presentation>.eskala-presentation-identity{grid-column:span 4}#presentationBar.eskala-external-presentation>.eskala-external-label{grid-column:span 5}#presentationBar.eskala-external-presentation>strong{grid-column:span 3}}
+
+/* External presentation: retain the complete original corporate image on mobile. */
+@media(max-width:850px) and (orientation:portrait){
+ #presentationBar.eskala-external-presentation{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding-top:max(5px,env(safe-area-inset-top))}
+ #presentationBar.eskala-external-presentation>.eskala-presentation-identity{grid-column:1/-1;display:flex;justify-content:center;min-width:0}
+ #presentationBar.eskala-external-presentation>.eskala-presentation-identity img{width:min(340px,100%);height:auto;object-fit:contain;object-position:center}
+ #presentationBar.eskala-external-presentation>.eskala-external-label{grid-column:1/-1;gap:2px;padding:0 2px}
+ #presentationBar.eskala-external-presentation .external-main{font-size:clamp(12px,3.55vw,16px);letter-spacing:.035em}
+ #presentationBar.eskala-external-presentation .external-sub{font-size:clamp(11px,3vw,14px)}
+ #presentationBar.eskala-external-presentation .external-notice{font-size:clamp(9px,2.5vw,11px);line-height:1.25;letter-spacing:0}
+ #presentationBar.eskala-external-presentation>strong{grid-column:1/-1;padding:3px 4px;font-size:13px}
+ #presentationBar.eskala-external-presentation>button,#presentationBar.eskala-external-presentation>select{grid-column:span 2;min-height:40px;font-size:11px}
+}
+@media(max-width:1000px) and (orientation:landscape) and (max-height:600px){
+ #presentationBar.eskala-external-presentation{grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+ #presentationBar.eskala-external-presentation>.eskala-presentation-identity{grid-column:span 4;min-width:0}
+ #presentationBar.eskala-external-presentation>.eskala-presentation-identity img{width:min(280px,100%);height:auto;object-fit:contain;object-position:left center}
+ #presentationBar.eskala-external-presentation>.eskala-external-label{grid-column:span 5;gap:1px}
+ #presentationBar.eskala-external-presentation .external-main{font-size:clamp(10px,1.5vw,14px)}
+ #presentationBar.eskala-external-presentation .external-sub{font-size:clamp(9px,1.3vw,12px)}
+ #presentationBar.eskala-external-presentation .external-notice{font-size:clamp(8px,1.05vw,10px);letter-spacing:0}
+ #presentationBar.eskala-external-presentation>strong{grid-column:span 3;font-size:12px}
+ #presentationBar.eskala-external-presentation>button,#presentationBar.eskala-external-presentation>select{min-height:32px;font-size:11px}
+}
+@media(max-width:850px) and (orientation:portrait), (max-width:1000px) and (orientation:landscape) and (max-height:600px){
+ #presentationBar.eskala-external-presentation>button:not([hidden]),#presentationBar.eskala-external-presentation>select:not([hidden]){min-width:0}
+ #presentationBar.eskala-external-presentation>button[hidden],#presentationBar.eskala-external-presentation>select[hidden]{display:none!important}
+}
+@media(max-width:1000px) and (orientation:landscape) and (max-height:600px){
+ #presentationBar.eskala-external-presentation>button,#presentationBar.eskala-external-presentation>select{grid-column:span 4!important}
+}
 </style><body>
 <div id="presentationBoot" role="status" aria-live="polite">
  <div class="eskala-boot-band" aria-label="Cabecera corporativa ESKALA">
