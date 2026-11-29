@@ -10,7 +10,8 @@ const schema=[
 'CREATE INDEX IF NOT EXISTS shares_design ON shares(designId,origin)',
 'CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)',
 'CREATE TABLE IF NOT EXISTS hidden (designId TEXT PRIMARY KEY, revision TEXT NOT NULL)',
-'CREATE TABLE IF NOT EXISTS pending_send (id TEXT PRIMARY KEY, hours REAL NOT NULL, deadline INTEGER NOT NULL)'
+'CREATE TABLE IF NOT EXISTS pending_send (id TEXT PRIMARY KEY, hours REAL NOT NULL, deadline INTEGER NOT NULL)',
+'CREATE TABLE IF NOT EXISTS direction_devices (id TEXT PRIMARY KEY, hash TEXT UNIQUE NOT NULL, label TEXT NOT NULL, created INTEGER NOT NULL, approved INTEGER, revoked INTEGER)'
 ];
 const shortToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -45,7 +46,7 @@ export default {async fetch(request,env){
  try{
  if(!env.DB||!env.ADMIN_SECRET||!env.DIRECTOR_SECRET)return reply({error:'Configuración incompleta'},503);
  if(await equal(env.ADMIN_SECRET,env.DIRECTOR_SECRET))return reply({error:'Claves deben ser diferentes'},503);
- if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:177,ready:!!active,database:true})}
+ if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:180,ready:!!active,database:true})}
  await env.DB.batch(schema.map(s=>env.DB.prepare(s)));
  if(method==='GET'&&/^\/open\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path)){
  const token=path.slice('/open/'.length),r=await env.DB.prepare('SELECT * FROM shares WHERE tokenHash=? AND revokedAt IS NULL AND expiresAt>?').bind(await hash(token),Date.now()).first();
@@ -65,8 +66,35 @@ export default {async fetch(request,env){
  const bearer=(request.headers.get('Authorization')||'').replace(/^Bearer /,'');
  const key=await env.DB.prepare("SELECT value FROM settings WHERE key='direction_hash'").first();
  const bh=bearer?await hash(bearer):'';const session=bh?await env.DB.prepare('SELECT hash FROM sessions WHERE hash=? AND expires>?').bind(bh,Date.now()).first():null;
- const role=session?'central':bearer&&key&&bh===key.value?'direction':null;
+ const device=bh?await env.DB.prepare('SELECT id FROM direction_devices WHERE hash=? AND approved IS NOT NULL AND revoked IS NULL').bind(bh).first():null;
+ const role=session?'central':(device||bearer&&key&&bh===key.value)?'direction':null;
  const body=method==='POST'?await request.json():{};
+ if(path==='/direction/device/request'&&method==='POST'){
+ const token=String(body.token||'');if(!/^[a-f0-9]{64}$/.test(token))return reply({error:'Solicitud no válida'},400);
+ const digest=await hash(token),old=await env.DB.prepare('SELECT id,approved,revoked FROM direction_devices WHERE hash=?').bind(digest).first();
+ if(old)return reply({id:old.id,status:old.revoked?'revoked':old.approved?'approved':'pending'});
+ const now=Date.now();await env.DB.prepare('DELETE FROM direction_devices WHERE approved IS NULL AND created<?').bind(now-7*86400000).run();
+ const count=await env.DB.prepare('SELECT COUNT(*) AS n FROM direction_devices WHERE approved IS NULL AND revoked IS NULL').first();
+ if(count.n>=100)return reply({error:'Demasiadas solicitudes pendientes. Contacta con Central.'},429);
+ const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO direction_devices VALUES(?,?,?,?,NULL,NULL)').bind(id,digest,String(body.label||'Dispositivo Dirección').slice(0,80),now).run();return reply({id,status:'pending'});
+ }
+ if(path==='/direction/device/status'&&method==='POST'){
+ const token=String(body.token||'');if(!/^[a-f0-9]{64}$/.test(token))return reply({error:'Solicitud no válida'},400);
+ const d=await env.DB.prepare('SELECT id,approved,revoked FROM direction_devices WHERE hash=?').bind(await hash(token)).first();return reply({id:d?.id||null,status:!d?'unknown':d.revoked?'revoked':d.approved?'approved':'pending'});
+ }
+ if(path==='/direction/devices'&&method==='GET'){
+ if(role!=='central')return reply({error:'Acceso denegado'},403);
+ const d=await env.DB.prepare('SELECT id,label,created,approved,revoked FROM direction_devices ORDER BY created DESC').all();return reply({devices:d.results});
+ }
+ if(path==='/direction/device/approve'&&method==='POST'){
+ if(role!=='central')return reply({error:'Acceso denegado'},403);
+ const d=await env.DB.prepare('UPDATE direction_devices SET approved=COALESCE(approved,?) WHERE id=? AND revoked IS NULL').bind(Date.now(),String(body.id||'')).run();return d.meta.changes?reply({ok:true}):reply({error:'Solicitud no disponible'},404);
+ }
+ if(path==='/direction/device/revoke'&&method==='POST'){
+ if(role!=='central')return reply({error:'Acceso denegado'},403);
+ const d=await env.DB.prepare('UPDATE direction_devices SET revoked=COALESCE(revoked,?) WHERE id=?').bind(Date.now(),String(body.id||'')).run();return d.meta.changes?reply({ok:true}):reply({error:'Dispositivo no disponible'},404);
+ }
+
  if(path==='/login/github'&&method==='POST'){
  const token=typeof body.token==='string'?body.token:'';
  if(token.length<20||token.length>512)return reply({error:'Conexión GitHub no válida'},403);
