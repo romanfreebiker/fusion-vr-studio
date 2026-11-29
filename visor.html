@@ -220,7 +220,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 <script type="module">
 window.__vrBootStarted=true;
 import * as THREE from 'three';
-import {createMeasurement} from './medicion.js?v=148';
+import {createMeasurement} from './medicion.js?v=186';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {VRButton} from 'three/addons/webxr/VRButton.js';
@@ -375,7 +375,7 @@ if(presentation){
  presentationHint=document.createElement('div');presentationHint.id='presentationHint';document.body.append(presentationHint);updateMouseGuide();
  presentationStatus=document.getElementById('presentationBoot');window.presentationProgress('Preparando el proyecto…',null);
  const canvas=renderer.domElement;
- const measureBtn=button('Medir',()=>toggleMeasure(measureBtn));button('Borrar medida',()=>clearMeasures());projectionButton=button('Perspectiva',()=>setProjection(!camera.isOrthographicCamera));const viewSelect=document.createElement('select');viewSelect.setAttribute('aria-label','Vistas normalizadas');for(const [label,val] of [['Vistas',''],['Frontal','0,0,1'],['Posterior','0,0,-1'],['Izquierda','-1,0,0'],['Derecha','1,0,0'],['Superior','0,1,0'],['Inferior','0,-1,0'],['Isométrica','1,1,1']])viewSelect.add(new Option(label,val));viewSelect.onchange=()=>{if(viewSelect.value)standardView(...viewSelect.value.split(',').map(Number));viewSelect.value=''};bar.append(viewSelect);
+ const measureBtn=button('Medir',()=>toggleMeasure(measureBtn));button('Borrar medida',()=>clearMeasures());projectionButton=button('Perspectiva',()=>{if(!measurement.active)setProjection(!camera.isOrthographicCamera)});const viewSelect=document.createElement('select');viewSelect.setAttribute('aria-label','Vistas normalizadas');for(const [label,val] of [['Vistas',''],['Frontal','0,0,1'],['Posterior','0,0,-1'],['Izquierda','-1,0,0'],['Derecha','1,0,0'],['Superior','0,1,0'],['Inferior','0,-1,0'],['Isométrica','1,1,1']])viewSelect.add(new Option(label,val));viewSelect.onchange=()=>{if(viewSelect.value)standardView(...viewSelect.value.split(',').map(Number));viewSelect.value=''};bar.append(viewSelect);
  // ESKALA: orden común sin sustituir los controles ni sus eventos.
  const order=['Vista 3D','Recorrer a pie','Inicio','Perspectiva','Vistas','Medir','Borrar medida','Pantalla completa','Mi biblioteca','Terminal Taller','Mis trabajos','Copiar enlace para terceros','WhatsApp','Correo','Accesos terceros'];
  const rank=n=>n===viewSelect?4:order.indexOf(n.textContent.trim());
@@ -1347,7 +1347,7 @@ function worldPerPixel(){return camera.isOrthographicCamera?orthoHeight/camera.z
 
 function zoomAt(x,y,delta){const r=renderer.domElement.getBoundingClientRect(),ndc=new THREE.Vector2((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2);camera.updateMatrixWorld(true);const ray=new THREE.Raycaster();ray.setFromCamera(ndc,camera);const normal=camera.getWorldDirection(new THREE.Vector3());const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,controls.target);const anchor=(model&&ray.intersectObject(model,true).find(h=>h.object.visible)?.point)||ray.ray.intersectPlane(plane,new THREE.Vector3());if(!anchor)return;const factor=Math.exp(THREE.MathUtils.clamp(delta,-250,250)*.0018);if(camera.isOrthographicCamera){const old=camera.zoom;camera.zoom=THREE.MathUtils.clamp(old/factor,.001,10000);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);ray.setFromCamera(ndc,camera);const p=ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(normal,anchor),new THREE.Vector3());if(p){const shift=anchor.clone().sub(p);camera.position.add(shift);controls.target.add(shift)}}else{const dist=camera.position.distanceTo(anchor);const f=THREE.MathUtils.clamp(factor,.003/Math.max(dist,.0001),1000/Math.max(dist,.0001));const shift=anchor.clone().sub(camera.position).multiplyScalar(1-f);camera.position.add(shift);controls.target.add(shift)}controls.update();hideMeasureHover()}
 
-const measurement=createMeasurement({THREE,renderer,scene,controls,presentation,setPresentationMode,standardView,worldPerPixel,zoomAt,get camera(){return camera},get model(){return model},get walkingMode(){return walkingMode},get touchGuide(){return touchGuide},set touchGuide(value){touchGuide=value},get presentationHint(){return presentationHint},get distance(){return distance}});
+const measurement=createMeasurement({THREE,renderer,scene,controls,presentation,setPresentationMode,setProjection,standardView,worldPerPixel,zoomAt,get camera(){return camera},get model(){return model},get walkingMode(){return walkingMode},get touchGuide(){return touchGuide},set touchGuide(value){touchGuide=value},get presentationHint(){return presentationHint},get distance(){return distance}});
 function toggleMeasure(btn){measurement.toggleMeasure(btn)}
 function setMeasureMode(active,btn){measurement.setMeasureMode(active,btn)}
 function clearMeasures(){measurement.clearMeasures()}
