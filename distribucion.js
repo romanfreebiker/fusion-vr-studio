@@ -48,6 +48,12 @@
  async function activatePermissions(){await centralLogin();await permission('/initialize',{},'central');put(liveKey,'1');return true}
  async function revokeDirectionLink(){await centralLogin();const result=await permission('/direction/revoke',{},'central');put(directionKey,'');return result}
 
+ const deviceKey='eskala-direction-device-r180';
+ async function directionDeviceRequest(label){let token=get(deviceKey);if(!/^[a-f0-9]{64}$/.test(token)){token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');put(deviceKey,token);if(get(deviceKey)!==token)throw Error('Activa el almacenamiento del navegador para solicitar acceso.')}return permission('/direction/device/request',{token,label});}
+ async function directionDeviceStatus(){const token=get(deviceKey);if(!token)return {status:'unknown'};const result=await permission('/direction/device/status',{token});if(result.status==='approved')put(directionKey,token);if(result.status==='revoked'&&get(directionKey)===token)put(directionKey,'');return result}
+ async function directionDevices(){await ensureCentral(false);return (await permission('/direction/devices',undefined,'central')).devices}
+ async function directionDeviceAction(id,action){await ensureCentral(false);if(!['approve','revoke'].includes(action))throw Error('Acción inválida');return permission('/direction/device/'+action,{id},'central')}
+ async function deviceServiceReady(){return Number((await permission('/health')).version)>=180}
  const snapshots=new Map(), pending=new Map();
  let adminToken=()=>null;
  const safe=m=>({id:m.id,nombre:m.nombre||'Diseño',descripcion:m.descripcion||'',categoria:m.categoria||'',archivo:m.archivo,miniatura:m.miniatura||''});
@@ -455,5 +461,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:177,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:180,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
