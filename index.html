@@ -4033,6 +4033,16 @@ body{background:var(--ldh-bg-gradient);color:#172b43}
 .eskala-corpnav button.active,#presentationBar>button[aria-pressed=true],#presentationBar>button.confirmed{background:#12445a;border-color:var(--ldh-accent);color:#fff}
 :root{--bg:#e8eff6;--panel:#0b1629;--panel2:#0f1d34;--line:#33445d;--ink:#edf6ff;--muted:#9fb3d1;--accent:#38bdf8;--accent2:#4fe0b1}
 body{color:#172b43}.main>.top .kicker,.main>.top .muted,.main .toolbar .muted,#storageStatus,.footer{color:#425c76}.main>.top h1,.main .toolbar h2{color:#142b45}.sidebar,.tile,.stat,.panel,.empty,#view-taller,.material-card{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:var(--ldh-border)}.tile,.stat,.panel{box-shadow:0 5px 16px #0f172a16}.cover,.preview{background:linear-gradient(135deg,#263d59,#0b1629)}.input,.select,.textarea{background:#0b1629;color:var(--ldh-ink);border-color:#405773}.button:not(.secondary):not(.ghost):not(.danger){background:#0369a1;border-color:#0ea5e9;color:white}.button.secondary{background:#162a43;color:#edf6ff}.central-settings>summary{color:var(--ldh-ink)}.central-settings-panel{background:var(--ldh-panel);color:var(--ldh-ink)}.top-right .library-state{color:#edf6ff}.alert{color:#563709;background:#fff4d9;border-color:#c9a662}.tile .muted,.stat .muted,.panel .muted{color:var(--ldh-muted)}#view-taller{padding:10px;border-radius:12px}dialog{color:var(--ldh-ink);background:var(--ldh-panel)}.ek-board,.ek-assignment-dialog{color:var(--ldh-ink)}.drop,.status,.toast,.steps{color:var(--ldh-ink)}.main .toolbar .filters{color:var(--ldh-ink)}</style>
+<style id="eskala-compact-whitespace">
+/* Compact only the library's whitespace; corporate header and card dimensions unchanged. */
+.app>.main:has(>#view-biblioteca:not([hidden])){padding-top:12px;padding-bottom:24px;max-width:1580px;padding-left:clamp(14px,3vw,44px);padding-right:clamp(14px,3vw,44px)}
+.main:has(>#view-biblioteca:not([hidden]))>.top{margin-bottom:12px;gap:8px}
+.main:has(>#view-biblioteca:not([hidden]))>.top h1{margin:3px 0}
+#view-biblioteca .stats{margin-bottom:8px}
+#view-biblioteca .toolbar{margin-bottom:6px;row-gap:6px}
+#view-biblioteca #storageStatus{margin-bottom:6px!important}
+@media(max-width:700px){.app>.main:has(>#view-biblioteca:not([hidden])){padding-left:12px;padding-right:12px;padding-top:10px}.main:has(>#view-biblioteca:not([hidden]))>.top{margin-bottom:10px}}
+</style>
 </head>
 <body>
 <!-- ESKALA: cabecera corporativa compartida. Los controles conservan data-view. -->
