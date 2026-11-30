@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-11-30T11:40:32.529Z",
+  "actualizado": "2026-11-30T11:40:44.057Z",
   "modelos": [
+    {
+      "id": "escalera-bascula-rectificacion-mx375i2g",
+      "nombre": "escalera bascula rectificacion",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/escalera-bascula-rectificacion-mx375i2g.glb",
+      "miniatura": "miniaturas/escalera-bascula-rectificacion-mx375i2g.jpg",
+      "bytes": 771820,
+      "fecha": "2026-11-30T11:40:44.057Z"
+    },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx2yaz0c",
       "nombre": "puerta zona generador despiece pletinas",
