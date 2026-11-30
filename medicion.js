@@ -1,4 +1,4 @@
-// ESKALA — motor único de medición v191 · flexómetro en vista superior real
+// ESKALA — motor único de medición v192 · flexómetro común PC y táctil
 export function createMeasurement(ctx){
 const {THREE,renderer,scene,controls,presentation,setPresentationMode,standardView,worldPerPixel,zoomAt}=ctx;
 let technicalMode=false,technicalOriginals=[],technicalEdges=[],technicalMaterial=null,technicalLineMaterial=null,dimensionLayer=null,dimensions=[],previousMeasureBackground=null;
@@ -28,8 +28,9 @@ function openReticle(parent,kind){
  }
  parent.append(svg);return svg;
 }
-// Mango tactil compartido: la graduacion es grafica, no una escala de medicion.
-function createTapeHandle(){
+// Flexometro compartido PC y tactil: la graduacion es grafica, no una escala de medicion.
+function createTapeHandle(interactive=true){
+ const suffix=interactive?'Touch':'Desktop';
  const handle=document.createElement('div');
  handle.setAttribute('aria-label','Flexómetro: arrastra para mover la mira; toca para fijar');
  handle.title='Arrastrar la mira · Tocar para fijar';
@@ -45,11 +46,11 @@ function createTapeHandle(){
  const numbers=Array.from({length:5},(_,i)=>'<text x="'+(6+(i+1)*12.9).toFixed(2)+'" y="28.4" text-anchor="middle" fill="#243342" font-family="system-ui,sans-serif" font-weight="700" font-size="5.8">'+(i+1)+'</text>').join('');
  tape.innerHTML=`
  <defs>
-  <linearGradient id="eskalaTapeBlade191" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fbff"/><stop offset=".58" stop-color="#f1f3f5"/><stop offset="1" stop-color="#c5cfd7"/></linearGradient>
-  <linearGradient id="eskalaTapeCase191" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#438fc8"/><stop offset=".42" stop-color="#17659e"/><stop offset="1" stop-color="#103b62"/></linearGradient>
-  <linearGradient id="eskalaTapeButton191" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55d5f4"/><stop offset="1" stop-color="#0782b9"/></linearGradient>
+  <linearGradient id="eskalaTapeBlade191${suffix}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fbff"/><stop offset=".58" stop-color="#f1f3f5"/><stop offset="1" stop-color="#c5cfd7"/></linearGradient>
+  <linearGradient id="eskalaTapeCase191${suffix}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#438fc8"/><stop offset=".42" stop-color="#17659e"/><stop offset="1" stop-color="#103b62"/></linearGradient>
+  <linearGradient id="eskalaTapeButton191${suffix}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55d5f4"/><stop offset="1" stop-color="#0782b9"/></linearGradient>
  </defs>
- <rect x="3" y="15" width="73" height="15" rx="1.5" fill="url(#eskalaTapeBlade191)" stroke="#718494" stroke-width=".8"/>
+ <rect x="3" y="15" width="73" height="15" rx="1.5" fill="url(#eskalaTapeBlade191${suffix})" stroke="#718494" stroke-width=".8"/>
  ${ticks}${numbers}
  <path d="M2 14.4H5.4V30.8H1.5V27.5H3V17H1.5V14.4Z" fill="#8a9ba8" stroke="#435565" stroke-width=".7"/>
  <circle cx="4.3" cy="22.5" r="1.05" fill="#495b68"/>
@@ -57,19 +58,46 @@ function createTapeHandle(){
 
  <!-- Vista cenital: superficie estrecha, junta longitudinal, freno y estrias. Sin cara circular lateral. -->
  <path d="M76 14Q77 12 82 11L93 9Q105 7.8 113.5 10.1Q119 12 119 18L119 27Q119 33.5 113 35.1Q105 37.2 93 35.5L82 33.8Q77 32.8 76 30.5Z" fill="#103b62" stroke="#d3edff" stroke-width=".9"/>
- <path d="M77 14.5Q79 12.5 84 11.6L94 10Q105 9 113 11Q117.5 12.8 117.5 18V27Q117.5 32 113 34Q105 36 94 34.6L84 33Q79 32.1 77 30Z" fill="url(#eskalaTapeCase191)" stroke="#397daf" stroke-width=".55"/>
+ <path d="M77 14.5Q79 12.5 84 11.6L94 10Q105 9 113 11Q117.5 12.8 117.5 18V27Q117.5 32 113 34Q105 36 94 34.6L84 33Q79 32.1 77 30Z" fill="url(#eskalaTapeCase191${suffix})" stroke="#397daf" stroke-width=".55"/>
  <path d="M78 14.9L82.1 13.8V31.2L78 30.2Z" fill="#0b456a" stroke="#082b49" stroke-width=".6"/>
  <path d="M76 15.3V29.7" fill="none" stroke="#9ac8de" stroke-width="1.15"/>
  <path d="M82 12.8Q94 10 106 11.6Q112 12 115 14.3" fill="none" stroke="#8ac4ed" stroke-opacity=".65" stroke-width=".65"/>
  <path d="M91.5 22.5H116.5" stroke="#0a3456" stroke-width=".8" fill="none"/>
  <path d="M92 23.2H116" stroke="#65a8d1" stroke-opacity=".55" stroke-width=".4" fill="none"/>
  <rect x="81.2" y="15" width="12.4" height="15" rx="2.1" fill="#0c3659" stroke="#0a2b47" stroke-width=".8"/>
- <rect x="82.7" y="16.4" width="9.3" height="12.1" rx="1.5" fill="url(#eskalaTapeButton191)" stroke="#80d8f6" stroke-width=".55"/>
+ <rect x="82.7" y="16.4" width="9.3" height="12.1" rx="1.5" fill="url(#eskalaTapeButton191${suffix})" stroke="#80d8f6" stroke-width=".55"/>
  <path d="M84.1 18.3V26.5M86.2 18.3V26.5M88.3 18.3V26.5M90.4 18.3V26.5" fill="none" stroke="#14638f" stroke-width=".7" stroke-linecap="round"/>
  <path d="M97.3 12.6Q96 17 96.6 21.3M96.6 23.6Q96 28 97.3 32.3M101.2 12.2Q99.9 17 100.5 21.3M100.5 23.6Q99.9 28 101.2 32.8M105.1 12.3Q103.9 17 104.5 21.3M104.5 23.6Q103.9 28 105.1 32.7M109 13Q107.8 17.4 108.4 21.3M108.4 23.6Q107.8 27.8 109 32M112.7 14.5Q111.5 18 112 21.3M112 23.6Q111.5 27 112.7 30.7" stroke="#0b406c" stroke-width="1.25" fill="none" stroke-linecap="round"/>
  <path d="M98.2 12.6Q97 17 97.5 21M97.5 24Q97 28 98.2 32.3M102.1 12.2Q100.9 17 101.4 21M101.4 24Q100.9 28 102.1 32.8M106 12.4Q104.8 17 105.4 21M105.4 24Q104.8 28 106 32.6M109.9 13Q108.8 17.4 109.3 21M109.3 24Q108.8 27.8 109.9 31.9M113.6 14.7Q112.5 18 112.9 21M112.9 24Q112.5 27 113.6 30.5" stroke="#70b7e5" stroke-opacity=".65" stroke-width=".45" fill="none" stroke-linecap="round"/>
  `;
+ if(!interactive){handle.removeAttribute('aria-label');handle.removeAttribute('title');handle.style.pointerEvents='none';handle.style.cursor='inherit';handle.style.touchAction='auto';}
  handle.append(tape);return handle;
+}
+// PC: mismo dibujo que en tablet, anclado al cursor real. Sin capturar eventos.
+let desktopTape=null;
+function desktopTapeActive(){
+ return measureMode&&!!ctx.model&&!ctx.walkingMode&&!renderer.xr?.isPresenting&&!mobileActive();
+}
+function hideDesktopTape(){if(desktopTape)desktopTape.hidden=true;}
+function showDesktopTape(e){
+ if(!desktopTapeActive()||!['mouse','pen'].includes(e.pointerType)||e.buttons||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY)){hideDesktopTape();return;}
+ const canvas=renderer.domElement,r=canvas.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom||document.elementFromPoint(e.clientX,e.clientY)!==canvas){hideDesktopTape();return;}
+ if(!desktopTape){
+  desktopTape=document.createElement('div');desktopTape.setAttribute('aria-hidden','true');
+  desktopTape.style.cssText='position:fixed;left:0;top:0;width:24px;height:24px;transform:translate(-50%,-50%);pointer-events:none;z-index:26;background:transparent';
+  desktopTape.append(createTapeHandle(false));document.body.append(desktopTape);
+ }
+ desktopTape.style.left=e.clientX+'px';desktopTape.style.top=e.clientY+'px';desktopTape.hidden=false;
+}
+function bindDesktopTape(){
+ const canvas=renderer.domElement;
+ // Antes de los manejadores de orbita, que pueden detener la propagacion.
+ for(const type of ['pointerenter','pointermove','pointerup'])canvas.addEventListener(type,showDesktopTape,true);
+ for(const type of ['pointerdown','pointerleave','pointercancel'])canvas.addEventListener(type,hideDesktopTape,true);
+ addEventListener('blur',hideDesktopTape);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hideDesktopTape()});
+ document.addEventListener('fullscreenchange',hideDesktopTape);
 }
 function fixedPointMarker(p){
  // Anillo con centro transparente; el punto 3D original no se modifica.
@@ -130,7 +158,7 @@ function setMeasureMode(active,btn){
  if(!measureHover){measureHover=document.createElement('div');measureHover.className='measure-snap eskala-open-snap';measureHover.style.cssText='position:fixed;z-index:25;pointer-events:none;width:'+POINT_MARKER_SIZE+'px!important;height:'+POINT_MARKER_SIZE+'px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;text-indent:0!important;padding:0!important;transform:translate(-50%,-50%);color:'+POINT_READY_COLOR+'!important';openReticle(measureHover,'snap');measureHover.hidden=true;document.body.append(measureHover)}
  if(!snapLayer){snapLayer=document.createElement('div');snapLayer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:24';document.body.append(snapLayer)}
  measureLabel.hidden=!active;measureLabel.textContent=ctx.touchGuide?'Mango: mover mira · Un dedo: girar · Toque: fijar · Doble toque: reiniciar':'Clic: medir · Arrastrar: girar · Derecho: panear · Rueda: zoom';
- if(!active){cancelTouchMeasure();touchNavigation.clear();clearMeasures();hideMeasureHover();if(leaving&&previousMeasureProjection!==null){const restore=previousMeasureProjection;previousMeasureProjection=null;ctx.setProjection(restore);}}
+ if(!active){hideDesktopTape();cancelTouchMeasure();touchNavigation.clear();clearMeasures();hideMeasureHover();if(leaving&&previousMeasureProjection!==null){const restore=previousMeasureProjection;previousMeasureProjection=null;ctx.setProjection(restore);}}
 }
 function toggleMeasure(btn){
  if(!ctx.model)return;
@@ -442,6 +470,7 @@ function rotateDesktop(dx,dy,pivot){
  controls.target.copy(p).add(viewOffset.applyQuaternion(q));
  ctx.camera.lookAt(controls.target);ctx.camera.updateMatrixWorld(true);controls.update();
 }
+bindDesktopTape();
 renderer.domElement.addEventListener('pointerdown',e=>{
  if(measureMode&&presentation&&!ctx.walkingMode&&e.pointerType==='touch'){if(loupeDrag)endLoupeDrag();ctx.touchGuide=true;touchMeasureDown(e);return;}
  if(presentation&&!ctx.walkingMode&&e.pointerType!=='touch'&&e.button===0){e.preventDefault();e.stopImmediatePropagation();desktopOrbit={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,drag:false,snap:measureMode&&measureHover&&!measureHover.hidden?displayedSnap:null,pivot:localOrbitPivot(e.clientX,e.clientY)||localOrbitPivot(innerWidth/2,innerHeight/2)||controls.target.clone()};renderer.domElement.setPointerCapture(e.pointerId);hideMeasureHover();return;}
@@ -497,5 +526,5 @@ for(const event of ['pointercancel','lostpointercapture'])renderer.domElement.ad
 addEventListener('blur',()=>{desktopOrbit=null;measurePress=null;measureTouches.clear();touchNavigation.clear();cancelTouchMeasure();hideMeasureHover()});
 addEventListener('keydown',e=>{if(measureMode&&e.key==='Escape'){clearMeasures();hideMeasureHover()}});
 
-return {get active(){return measureMode},get technical(){return technicalMode},setMeasureMode,toggleMeasure,clearMeasures,hideMeasureHover,setTechnicalMode,frame(){updateDimensions();updateElastic();if(mobileActive()||mobilePanel||touchLoupe)mobileUpdate();}};
+return {get active(){return measureMode},get technical(){return technicalMode},setMeasureMode,toggleMeasure,clearMeasures,hideMeasureHover,setTechnicalMode,frame(){updateDimensions();updateElastic();if(!desktopTapeActive())hideDesktopTape();if(mobileActive()||mobilePanel||touchLoupe)mobileUpdate();}};
 }
