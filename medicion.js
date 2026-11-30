@@ -1,4 +1,4 @@
-// ESKALA — motor único de medición v189 · enganche verde y fijación roja
+// ESKALA — motor único de medición v190 · mango flexómetro
 export function createMeasurement(ctx){
 const {THREE,renderer,scene,controls,presentation,setPresentationMode,standardView,worldPerPixel,zoomAt}=ctx;
 let technicalMode=false,technicalOriginals=[],technicalEdges=[],technicalMaterial=null,technicalLineMaterial=null,dimensionLayer=null,dimensions=[],previousMeasureBackground=null;
@@ -27,6 +27,42 @@ function openReticle(parent,kind){
   const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);
  }
  parent.append(svg);return svg;
+}
+// Mango tactil compartido: la graduacion es grafica, no una escala de medicion.
+function createTapeHandle(){
+ const handle=document.createElement('div');
+ handle.setAttribute('aria-label','Flexómetro: arrastra para mover la mira; toca para fijar');
+ handle.title='Arrastrar la mira · Tocar para fijar';
+ handle.style.cssText='position:absolute;left:19px;top:19px;width:112px;height:44px;transform:rotate(45deg);transform-origin:0 50%;margin-top:-22px;pointer-events:auto;touch-action:none;cursor:grab;display:block;-webkit-user-select:none;user-select:none;';
+ const tape=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ tape.setAttribute('viewBox','0 0 112 44');
+ tape.setAttribute('aria-hidden','true');
+ tape.style.cssText='width:100%;height:100%;display:block;overflow:visible;pointer-events:none;filter:drop-shadow(0 1px 2px #14203477)';
+ const ticks=Array.from({length:51},(_,i)=>{
+  const x=(6+i*1.29).toFixed(2),major=i%10===0,half=i%5===0;
+  return '<path d="M'+x+' 15.5V'+(major?23:half?21:18.8)+'" fill="none" stroke="#263746" stroke-width="'+(major?.8:half?.65:.48)+'"/>';
+ }).join('');
+ const numbers=Array.from({length:5},(_,i)=>'<text x="'+(6+(i+1)*12.9).toFixed(2)+'" y="28.4" text-anchor="middle" fill="#243342" font-family="system-ui,sans-serif" font-weight="700" font-size="5.8">'+(i+1)+'</text>').join('');
+ tape.innerHTML=`
+ <defs>
+  <linearGradient id="eskalaTapeBlade190" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fbff"/><stop offset=".58" stop-color="#f1f3f5"/><stop offset="1" stop-color="#c5cfd7"/></linearGradient>
+  <linearGradient id="eskalaTapeCase190" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#438fc8"/><stop offset=".42" stop-color="#17659e"/><stop offset="1" stop-color="#103b62"/></linearGradient>
+  <linearGradient id="eskalaTapeButton190" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55d5f4"/><stop offset="1" stop-color="#0782b9"/></linearGradient>
+ </defs>
+ <rect x="3" y="15" width="73" height="15" rx="1.5" fill="url(#eskalaTapeBlade190)" stroke="#718494" stroke-width=".8"/>
+ ${ticks}${numbers}
+ <path d="M2 14.4H5.4V30.8H1.5V27.5H3V17H1.5V14.4Z" fill="#8a9ba8" stroke="#435565" stroke-width=".7"/>
+ <circle cx="4.3" cy="22.5" r="1.05" fill="#495b68"/>
+ <text x="72" y="28.4" text-anchor="middle" fill="#0078b8" font-family="system-ui,sans-serif" font-size="4.5" font-weight="700">cm</text>
+ <path d="M73 13Q75 5 84 4L95 4Q109 5 111 19L111 29Q109 40 97 41H84Q73 39 71 29V19Z" fill="url(#eskalaTapeCase190)" stroke="#d3edff" stroke-width="1.15"/>
+ <path d="M73 15H77Q74 22 77 30H73" fill="#0b456a" stroke="#0a3456" stroke-width=".7"/>
+ <rect x="82" y="2.8" width="16" height="5.8" rx="2.6" fill="url(#eskalaTapeButton190)" stroke="#22648e" stroke-width=".65"/>
+ <path d="M85 4.4V7M88 4.4V7M91 4.4V7M94 4.4V7" stroke="#a8e7ff" stroke-width=".65"/>
+ <ellipse cx="92" cy="23" rx="14.1" ry="13.8" fill="#104c7c" stroke="#53cfff" stroke-width="1"/>
+ <ellipse cx="92" cy="23" rx="12.2" ry="11.9" fill="#1b6091" stroke="#0d3d60" stroke-width=".5"/>
+ <g fill="none" stroke="#e8f7ff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="91.7" cy="20.5" rx="6.3" ry="2.3"/><path d="M85.4 20.5V25.3Q91.7 29 98 25.3V20.5M88.4 24.7V26.5M91.5 25.4V27M94.6 24.7V26.5"/></g>
+ `;
+ handle.append(tape);return handle;
 }
 function fixedPointMarker(p){
  // Anillo con centro transparente; el punto 3D original no se modifica.
@@ -316,7 +352,7 @@ function mobileUpdate(force=false){
  const loupeToggle=make('Lupa ✓',()=>{mobileLoupeOn=!mobileLoupeOn;loupeToggle.textContent=mobileLoupeOn?'Lupa ✓':'Lupa';mobileDirty=true;if(!mobileLoupeOn)hideLoupe()});
  const measureToggle=make('Medir',()=>{const b=[...document.querySelectorAll('#presentationBar button')].find(b=>b.textContent==='Medir');if(b)toggleMeasure(b);mobileDirty=true});measureToggle.id='mobileMeasureToggle';
  mobileStatus=document.createElement('span');mobileStatus.style.cssText='width:100%;text-align:center;font-size:12px';mobilePanel.append(mobileStatus);mobileResult=document.createElement('output');mobileResult.className='eskala-measure-result';mobileResult.setAttribute('aria-live','polite');mobileResult.hidden=true;mobilePanel.append(mobileResult);document.body.append(mobilePanel);
- mobileCross=document.createElement('div');mobileCross.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;pointer-events:none;z-index:26;color:#0078b8;background:transparent';mobileAimReticle=openReticle(mobileCross,'aim');const handle=document.createElement('div');handle.setAttribute('aria-label','Mango para arrastrar la mira');handle.style.cssText='position:absolute;left:19px;top:19px;width:78px;height:40px;transform:rotate(45deg);transform-origin:0 50%;margin-top:-20px;pointer-events:auto;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center;';const shaft=document.createElement('div');shaft.style.cssText='width:68px;height:6px;border-radius:4px;background:#0078b8;border:1px solid #d5f3ff;box-shadow:0 1px 3px #0007;pointer-events:none';handle.append(shaft);const grip=document.createElement('div');grip.style.cssText='position:absolute;right:4px;width:34px;height:16px;border-radius:7px;background:#0078b8;border:2px solid #cceeff;box-shadow:0 1px 4px #0006;pointer-events:none';handle.append(grip);mobileCross.append(handle);
+ mobileCross=document.createElement('div');mobileCross.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;pointer-events:none;z-index:26;color:#0078b8;background:transparent';mobileAimReticle=openReticle(mobileCross,'aim');const handle=createTapeHandle();mobileCross.append(handle);
  handle.addEventListener('pointerdown',e=>{if(!measureMode||miraHandleDrag)return;e.preventDefault();e.stopPropagation();miraHandleDrag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,drag:false};handle.setPointerCapture(e.pointerId);handle.style.cursor='grabbing'});
  handle.addEventListener('pointermove',e=>{if(miraHandleDrag?.id!==e.pointerId)return;e.preventDefault();e.stopPropagation();if(!miraHandleDrag.drag&&Math.hypot(e.clientX-miraHandleDrag.startX,e.clientY-miraHandleDrag.startY)>7)miraHandleDrag.drag=true;if(!miraHandleDrag.drag)return;moveAim(e.clientX-miraHandleDrag.x,e.clientY-miraHandleDrag.y);miraHandleDrag.x=e.clientX;miraHandleDrag.y=e.clientY;mobileUpdate(true)});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,e=>{if(miraHandleDrag?.id!==e.pointerId)return;e.preventDefault();e.stopPropagation();const d=miraHandleDrag;miraHandleDrag=null;if(type==='pointerup'&&!d.drag&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<=7)mobileTap();handle.style.cursor='grab';if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId)});
