@@ -1,4 +1,5 @@
 // ESKALA permission service. Credentials are never stored in public GitHub files.
+import tallerCard from './taller-card.js';
 const origin='https://romanfreebiker.github.io';
 const raw='https://raw.githubusercontent.com/romanfreebiker/fusion-vr-studio/main/';
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -26,6 +27,20 @@ export default {async fetch(request,env){
  if(method==='OPTIONS')return new Response(null,{status:204,headers}); 
  // Public preview is independent of database and credentials. It contains only the
  // approved generic branding; actual viewer access is verified on /open and /verify.
+ // Taller: vista previa corporativa genérica, sin revelar identidad, trabajo
+ // ni datos de Firestore. El enlace se resuelve en Taller y nunca en shares.
+ const workshopToken=/^\/t\/([A-Za-z0-9_-]{16})$/.exec(path);
+ if((method==='GET'||method==='HEAD')&&workshopToken){
+   const image=esc(url.origin+'/card-taller-v1.jpg');
+   const dest=esc(pages+'taller.html?abrir=1#'+workshopToken[1]);
+   const canonical=esc(url.origin+path);
+   const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="eskala-route" content="taller-short-r196"><meta property="og:title" content="ESKALA · Taller"><meta property="og:description" content="Acceso interno · Visor 3D interactivo · Sin caducidad"><meta property="og:url" content="'+canonical+'"><meta property="og:image" content="'+image+'"><meta property="og:image:secure_url" content="'+image+'"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="960"><meta property="og:image:height" content="540"><meta property="og:image:alt" content="ESKALA · Acceso Taller"><meta property="og:type" content="website"><meta property="og:site_name" content="ESKALA Studio"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="ESKALA · Taller"><meta name="twitter:description" content="Acceso interno · Sin caducidad"><meta name="twitter:image" content="'+image+'"><title>ESKALA · Taller</title></head><body style="background:#071225;color:white;font:16px system-ui;text-align:center;padding:30px"><a id="open" style="color:#38bdf8" href="'+dest+'">Abrir visor ESKALA Taller</a><script>location.replace(document.getElementById("open").href)</script></body></html>';
+   return new Response(method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
+ }
+ if((method==='GET'||method==='HEAD')&&path==='/card-taller-v1.jpg'){
+   const bytes=Uint8Array.from(atob(tallerCard),c=>c.charCodeAt(0));
+   return new Response(method==='HEAD'?null:bytes,{headers:{'Content-Type':'image/jpeg','Content-Length':String(bytes.length),'Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff','Access-Control-Allow-Origin':origin,'Referrer-Policy':'no-referrer'}});
+ }
  const publicToken=/^\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path);
  if((method==='GET'||method==='HEAD')&&publicToken){
    const image=esc(pages+'social/acceso-eskala-wa-v2.jpg');
@@ -46,7 +61,7 @@ export default {async fetch(request,env){
  try{
  if(!env.DB||!env.ADMIN_SECRET||!env.DIRECTOR_SECRET)return reply({error:'Configuración incompleta'},503);
  if(await equal(env.ADMIN_SECRET,env.DIRECTOR_SECRET))return reply({error:'Claves deben ser diferentes'},503);
- if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:194,ready:!!active,database:true})}
+ if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:196,ready:!!active,database:true})}
  await env.DB.batch(schema.map(s=>env.DB.prepare(s)));
  if(method==='GET'&&/^\/open\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path)){
  const token=path.slice('/open/'.length),r=await env.DB.prepare('SELECT * FROM shares WHERE tokenHash=? AND revokedAt IS NULL AND expiresAt>?').bind(await hash(token),Date.now()).first();
