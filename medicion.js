@@ -1,7 +1,57 @@
-// ESKALA — motor único de medición v192 · flexómetro común PC y táctil
+// ESKALA — motor único de medición v193 · encuadre ortogonal y amarillo de ampliaciones
+// Captura por ranura de material ANTES de aplicar acabados o colores diagnósticos.
+const technicalSourceYellow=new WeakMap();
+function sourceIsYellow(THREE,material){
+ if(!material)return false;
+ const color=material.color;
+ if(color){
+  const rgb=color.getRGB(new THREE.Color(),THREE.SRGBColorSpace);
+  const max=Math.max(rgb.r,rgb.g,rgb.b),min=Math.min(rgb.r,rgb.g,rgb.b),delta=max-min;
+  if(max>=.48&&delta/max>=.35&&delta>1e-6){
+   let hue=max===rgb.r?60*((rgb.g-rgb.b)/delta):max===rgb.g?60*(2+(rgb.b-rgb.r)/delta):60*(4+(rgb.r-rgb.g)/delta);
+   if(hue<0)hue+=360;
+   if(hue>=40&&hue<=70)return true;
+  }
+ }
+ // Nombres explícitos de acabados de Fusion, no nombres de cuerpos.
+ return /\b(?:yellow|amarill[oa])\b/i.test(material.name||'');
+}
+export function rememberTechnicalSourceColors(THREE,root){
+ root.traverse(mesh=>{
+  if(mesh.isMesh)technicalSourceYellow.set(mesh,(Array.isArray(mesh.material)?mesh.material:[mesh.material]).map(mat=>sourceIsYellow(THREE,mat)));
+ });
+}
+// Inmoviliza la vista que el usuario estaba viendo, sin consumir la inercia pendiente.
+export function freezeProjectionView(camera,controls){
+ const position=camera.position.clone(),quaternion=camera.quaternion.clone(),up=camera.up.clone(),target=controls.target.clone(),damping=controls.enableDamping;
+ controls.enableDamping=false;
+ try{controls.update();}finally{controls.enableDamping=damping;}
+ camera.position.copy(position);camera.quaternion.copy(quaternion);camera.up.copy(up);controls.target.copy(target);camera.updateMatrixWorld(true);
+}
+// El plano de equivalencia pasa por la zona visible en el centro de la pantalla.
+// Conserva el punto de vista; ninguna vista normalizada ni reencuadre del modelo.
+export function measureProjectionFrame(THREE,camera,controls,model){
+ camera.updateMatrixWorld(true);
+ const origin=camera.getWorldPosition(new THREE.Vector3()),direction=camera.getWorldDirection(new THREE.Vector3());
+ let depth=camera.position.distanceTo(controls.target);
+ if(model){
+  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);
+  const visible=o=>{for(let node=o;node;node=node.parent){if(!node.visible)return false;if(node===model)break;}return true;};
+  const hit=ray.intersectObject(model,true).find(h=>h.object.isMesh&&h.face&&visible(h.object)&&h.distance>=camera.near);
+  if(hit){
+   const z=hit.point.clone().sub(origin).dot(direction);
+   if(Number.isFinite(z)&&z>0)depth=z;
+  }
+ }
+ depth=Math.max(.001,controls.minDistance||0,depth);
+ // El pivote queda en el eje óptico, a la distancia de la superficie enfocada.
+ const localDirection=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+ controls.target.copy(camera.position).addScaledVector(localDirection,depth);
+ return 2*depth*Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()/2));
+}
 export function createMeasurement(ctx){
 const {THREE,renderer,scene,controls,presentation,setPresentationMode,standardView,worldPerPixel,zoomAt}=ctx;
-let technicalMode=false,technicalOriginals=[],technicalEdges=[],technicalMaterial=null,technicalLineMaterial=null,dimensionLayer=null,dimensions=[],previousMeasureBackground=null;
+let technicalMode=false,technicalOriginals=[],technicalEdges=[],technicalMaterial=null,technicalYellowMaterial=null,technicalLineMaterial=null,dimensionLayer=null,dimensions=[],previousMeasureBackground=null;
 let measureMode=false,measurePoints=[],measureMarks=null,measureLabel=null,measureHover=null,measureEvent=null,measureFrame=0, snapLayer=null, provisionalLine=null, provisionalLabel=null, elasticCursor=null, elasticSVG=null, elasticStroke=null;
 const featureCache=new WeakMap();
 const measurementRay=new THREE.Raycaster(),measurementPointer=new THREE.Vector2();
@@ -114,13 +164,21 @@ function setTechnicalMode(active){
  if(active){previousMeasureBackground=scene.background?.clone();scene.background.set(0xf2f1ed)}else if(previousMeasureBackground){scene.background=previousMeasureBackground;previousMeasureBackground=null}
  if(active){
  technicalMaterial=new THREE.MeshStandardMaterial({color:0xd7d9da,roughness:.95,metalness:0,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+ // Amarillo pastel opaco: conserva la señal de ampliación sin perder las aristas.
+ technicalYellowMaterial=technicalMaterial.clone();technicalYellowMaterial.color.setHex(0xe9d58b);
  technicalLineMaterial=new THREE.LineBasicMaterial({color:0x48545e,transparent:true,opacity:.65});
  const meshes=[];ctx.model.traverse(o=>{if(o.isMesh&&o.geometry)meshes.push(o)});
- for(const mesh of meshes){technicalOriginals.push([mesh,mesh.material]);mesh.material=technicalMaterial;const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,15),technicalLineMaterial);edge.raycast=()=>{};mesh.add(edge);technicalEdges.push(edge)}
+ for(const mesh of meshes){
+  const original=mesh.material,flags=technicalSourceYellow.get(mesh);
+  technicalOriginals.push([mesh,original]);
+  const paper=(mat,i)=>(flags?flags[i]===true:sourceIsYellow(THREE,mat))?technicalYellowMaterial:technicalMaterial;
+  mesh.material=Array.isArray(original)?original.map(paper):paper(original,0);
+  const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,15),technicalLineMaterial);edge.raycast=()=>{};mesh.add(edge);technicalEdges.push(edge);
+ }
  }else{
  for(const [mesh,material] of technicalOriginals)mesh.material=material;
  for(const edge of technicalEdges){edge.removeFromParent();edge.geometry.dispose()}
- technicalOriginals=[];technicalEdges=[];technicalMaterial?.dispose();technicalLineMaterial?.dispose();technicalMaterial=null;technicalLineMaterial=null;
+ technicalOriginals=[];technicalEdges=[];technicalMaterial?.dispose();technicalYellowMaterial?.dispose();technicalLineMaterial?.dispose();technicalMaterial=null;technicalYellowMaterial=null;technicalLineMaterial=null;
  }
 }
 
@@ -151,7 +209,7 @@ function hideMeasureHover(){displayedSnap=null;if(measureHover)measureHover.hidd
 let previousMeasureProjection=null;
 function setMeasureMode(active,btn){
  const entering=active&&!measureMode,leaving=!active&&measureMode;
- if(entering){previousMeasureProjection=Boolean(ctx.camera.isOrthographicCamera);if(ctx.walkingMode)setPresentationMode(false);ctx.setProjection(true);}
+ if(entering){previousMeasureProjection=Boolean(ctx.camera.isOrthographicCamera);if(ctx.walkingMode)setPresentationMode(false);ctx.setProjection(true,true);}
  measureMode=active;controls.enabled=!ctx.walkingMode;btn?.setAttribute('aria-pressed',String(active));
  document.body.classList.toggle('measuring',active);renderer.domElement.style.setProperty('cursor',active?'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2721%27 height=%2721%27 viewBox=%270 0 21 21%27%3E%3Cpath d=%27M3 3L8 8M13 13L18 18M18 3L13 8M8 13L3 18%27 stroke=%27white%27 stroke-width=%273%27 fill=%27none%27/%3E%3Cpath d=%27M3 3L8 8M13 13L18 18M18 3L13 8M8 13L3 18%27 stroke=%27%230c2638%27 stroke-width=%271%27 fill=%27none%27/%3E%3C/svg%3E") 10 10, crosshair':'','important');if(!active)renderer.domElement.style.removeProperty('cursor');setTechnicalMode(active);
  if(!measureLabel){measureLabel=document.createElement('div');measureLabel.style.cssText='position:fixed;bottom:12px;left:12px;z-index:30;max-width:calc(100% - 24px);background:#142034ed;color:#7eeaff;padding:10px;border-radius:8px;pointer-events:none;font:13px system-ui';document.body.append(measureLabel)}
