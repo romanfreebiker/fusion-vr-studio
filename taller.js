@@ -123,54 +123,62 @@
  function viewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','taller');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  function tabletViewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','tablet');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  const centralViewer=tabletViewer;
- // No se guardan claves de operario en claro en Firestore.
- // Reutilizar la clave original local; en Terminal emitir una clave derivada
- // de su autorización vigente, con hash asociado al operario.
- async function prepareWorkerShare(workerId,designId='',terminalKey=''){
-   const d=await data(),w=d.workers.find(x=>x.id===workerId&&x.active);
+ // Mantener la clave original y las autorizaciones de entrega existentes.
+ // Central puede emitir otra clave tras verificar su autorización real;
+ // Terminal necesita su propia clave vigente. Firestore conserva solo hashes.
+ async function prepareWorkerShare(workerId,designId='',terminalKey='',allowCentral=false){
+   const d=await ensureCloud(),w=d.workers.find(x=>x.id===workerId&&x.active);
    if(!w)throw Error('Operario no disponible');
    const assigned=x=>!designId||(x.jobs||[]).some(j=>j.worker===workerId&&j.design===designId);
    if(!assigned(d))throw Error('Primero adjudica este trabajo al operario.');
    const get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
-   let key=get('eskala-taller-key:'+workerId);
-   if(!/^[a-f0-9]{48}$/.test(key)||await hash(key)!==w.hash){
-     key='';
+   const cacheKey='eskala-taller-delivery-key:'+workerId;
+   let key='';
+   for(const candidate of [get('eskala-taller-key:'+workerId),get(cacheKey)]){
+     if(/^[a-f0-9]{48}$/.test(candidate||'')&&workerHashMatches(w,await hash(candidate))){key=candidate;break}
+   }
+   if(!key){
      const candidates=[terminalKey,get('eskala-tablet-taller-key'),get('eskala-taller-tablet-key'),get('eskala-central-taller-key')];
-     let authorized='',terminalHash='';
+     let terminalHash='',centralAuthorized=false;
      for(const candidate of new Set(candidates)){
        if(!/^[a-f0-9]{48}$/.test(candidate||''))continue;
        const h=await hash(candidate);
-       if(d.tablet?.active&&d.tablet.hash===h){authorized=candidate;terminalHash=h;break}
+       if(d.tablet?.active&&d.tablet.hash===h){terminalHash=h;break}
      }
-     if(!authorized)throw Error('No hay clave del operario ni autorización del Terminal en este navegador. Abre el Terminal con su enlace vigente o recupera el acceso original desde Central.');
+     if(!terminalHash&&allowCentral){
+       if(!window.FusionDistribution?.centralLogin)throw Error('No se pudo verificar Central. Actualiza ESKALA.');
+       await window.FusionDistribution.centralLogin();
+       centralAuthorized=true;
+     }
+     if(!terminalHash&&!centralAuthorized)throw Error('Acceso del Terminal no disponible o retirado. Abre el Terminal desde su enlace autorizado.');
      const primaryHash=w.hash;
-     key=(await hash('eskala-worker-delivery-v1:'+authorized+':'+workerId+':'+primaryHash)).slice(0,48);
+     key=secret();
      const deliveryHash=await hash(key);
      await change('',x=>{
-       if(!x.tablet?.active||x.tablet.hash!==terminalHash)throw Error('Acceso del Terminal retirado');
+       if(!centralAuthorized&&(!x.tablet?.active||x.tablet.hash!==terminalHash))throw Error('Acceso del Terminal retirado');
        const row=x.workers.find(y=>y.id===workerId&&y.active);
        if(!row||row.hash!==primaryHash||!assigned(x))throw Error('El operario o la adjudicación han cambiado.');
        const old=(Array.isArray(row.deliveryAccesses)?row.deliveryAccesses:[]).filter(a=>a.primaryHash===primaryHash);
        if(!old.some(a=>a.hash===deliveryHash))old.push({hash:deliveryHash,primaryHash});
        row.deliveryAccesses=old;
      });
+     try{localStorage.setItem(cacheKey,key)}catch{}
    }
    return {url:designId?viewer(key,designId):link(key),recipient:w.label,designId};
  }
  function workerShareTargets(item,name=''){
    const subject='ESKALA Taller · '+(name||'Mis trabajos');
    const message=subject+'\n'+item.url;
-   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-   return {whatsapp:(mobile?'https://wa.me/?text=':'https://web.whatsapp.com/send?text=')+encodeURIComponent(message),email:'mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Acceso interno de taller · Sin caducidad\n\n'+message)};
+   return {message,whatsapp:'https://wa.me/?text='+encodeURIComponent(message),email:'mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Acceso interno de taller · Sin caducidad\n\n'+message)};
  }
- async function shareWorker(workerId,designId='',name='',terminalKey=''){
-   const item=await prepareWorkerShare(workerId,designId,terminalKey),targets=workerShareTargets(item,name);
+ async function shareWorker(workerId,designId='',name='',terminalKey='',allowCentral=false){
+   const item=await prepareWorkerShare(workerId,designId,terminalKey,allowCentral),targets=workerShareTargets(item,name);
    const d=document.createElement('dialog');d.style.cssText='max-width:min(440px,90vw);border:1px solid #38bdf8;border-radius:12px;padding:20px;background:#0e1b31;color:#edf6ff;font:15px system-ui;box-sizing:border-box';
    const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
    const title=el('h3','Enviar a operario · '+item.recipient),note=el('p',(name?name+' · ':'')+'Acceso interno sin caducidad. Solo trabajos adjudicados. No se crea un acceso de terceros.');
    const actions=el('div','');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
    for(const [label,url] of [['WhatsApp',targets.whatsapp],['Correo',targets.email]]){
-     const a=el('a',label);a.href=url;if(label==='WhatsApp'){a.target='_blank';a.rel='noopener noreferrer'}a.style.cssText='padding:10px 14px;background:#16445a;border:1px solid #38bdf8;border-radius:8px;color:white;text-decoration:none';actions.append(a)
+     const a=el('a',label);a.href=url;if(label==='WhatsApp'){a.target='_blank';a.rel='noopener noreferrer';a.addEventListener('click',()=>{try{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(targets.message).then(()=>{note.textContent='Mensaje preparado. Si WhatsApp no lo conserva, ya está en el portapapeles. Acceso interno sin caducidad.'}).catch(()=>{})}catch{}})}a.style.cssText='padding:10px 14px;background:#16445a;border:1px solid #38bdf8;border-radius:8px;color:white;text-decoration:none';actions.append(a)
    }
    const copy=el('button','Copiar enlace');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(item.url);copy.textContent='Enlace copiado'}catch{prompt('Enlace interno',item.url)}};
    const close=el('button','Cerrar');close.type='button';close.onclick=()=>d.close();
