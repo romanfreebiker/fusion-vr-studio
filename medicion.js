@@ -1,4 +1,4 @@
-// ESKALA — motor único de medición v186
+// ESKALA — motor único de medición v188 · retículas abiertas
 export function createMeasurement(ctx){
 const {THREE,renderer,scene,controls,presentation,setPresentationMode,standardView,worldPerPixel,zoomAt}=ctx;
 let technicalMode=false,technicalOriginals=[],technicalEdges=[],technicalMaterial=null,technicalLineMaterial=null,dimensionLayer=null,dimensions=[],previousMeasureBackground=null;
@@ -6,6 +6,28 @@ let measureMode=false,measurePoints=[],measureMarks=null,measureLabel=null,measu
 const featureCache=new WeakMap();
 const measurementRay=new THREE.Raycaster(),measurementPointer=new THREE.Vector2();
 const SNAP_RADIUS=15, PREVIEW_RADIUS=22;
+// Reticulas compartidas: ninguna superficie opaca sobre la geometria.
+function openReticle(parent,kind){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+ svg.style.cssText='display:block;width:100%;height:100%;overflow:visible;pointer-events:none';
+ const d=kind==='snap'?'M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15':'M12 2V7 M12 17V22 M2 12H7 M17 12H22';
+ // Doble trazo fino para mantener contraste sobre zonas claras y oscuras.
+ for(const [color,width] of [['#fff','3'],['currentColor','1.5']]){
+  if(kind==='aim'){
+   const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','12');circle.setAttribute('cy','12');circle.setAttribute('r','10.5');circle.setAttribute('fill','none');circle.setAttribute('stroke',color);circle.setAttribute('stroke-width',width==='3'?'2.2':'1');svg.append(circle);
+  }
+  const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);
+ }
+ parent.append(svg);return svg;
+}
+function fixedPointMarker(p){
+ // Anillo con centro transparente; el punto 3D original no se modifica.
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+ const g=canvas.getContext('2d');g.beginPath();g.arc(32,32,22,0,Math.PI*2);g.strokeStyle='#fff';g.lineWidth=8;g.stroke();g.strokeStyle='#d71920';g.lineWidth=5;g.stroke();
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const marker=new THREE.Points(new THREE.BufferGeometry().setFromPoints([p]),new THREE.PointsMaterial({map:texture,size:12,sizeAttenuation:false,transparent:true,alphaTest:.1,depthTest:false,depthWrite:false}));marker.renderOrder=1000;return marker;
+}
 function setTechnicalMode(active){
  if(active===technicalMode||!ctx.model)return;
  technicalMode=active;document.body.classList.toggle('technical',active);
@@ -43,7 +65,7 @@ function updateDimensions(){
 function clearMeasures(){
  clearProvisional();
  if(dimensionLayer)dimensionLayer.replaceChildren();dimensions=[];
- if(measureMarks){scene.remove(measureMarks);measureMarks.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});measureMarks=null}
+ if(measureMarks){scene.remove(measureMarks);measureMarks.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});measureMarks=null}
  measurePoints=[];if(measureLabel)measureLabel.textContent=measureMode?'Selecciona dos puntos. Acerca el cursor a una arista o vértice.':'';
 }
 let displayedSnap=null;
@@ -55,7 +77,7 @@ function setMeasureMode(active,btn){
  measureMode=active;controls.enabled=!ctx.walkingMode;btn?.setAttribute('aria-pressed',String(active));
  document.body.classList.toggle('measuring',active);renderer.domElement.style.setProperty('cursor',active?'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2721%27 height=%2721%27 viewBox=%270 0 21 21%27%3E%3Cpath d=%27M3 3L8 8M13 13L18 18M18 3L13 8M8 13L3 18%27 stroke=%27white%27 stroke-width=%273%27 fill=%27none%27/%3E%3Cpath d=%27M3 3L8 8M13 13L18 18M18 3L13 8M8 13L3 18%27 stroke=%27%230c2638%27 stroke-width=%271%27 fill=%27none%27/%3E%3C/svg%3E") 10 10, crosshair':'','important');if(!active)renderer.domElement.style.removeProperty('cursor');setTechnicalMode(active);
  if(!measureLabel){measureLabel=document.createElement('div');measureLabel.style.cssText='position:fixed;bottom:12px;left:12px;z-index:30;max-width:calc(100% - 24px);background:#142034ed;color:#7eeaff;padding:10px;border-radius:8px;pointer-events:none;font:13px system-ui';document.body.append(measureLabel)}
- if(!measureHover){measureHover=document.createElement('div');measureHover.className='measure-snap';measureHover.hidden=true;document.body.append(measureHover)}
+ if(!measureHover){measureHover=document.createElement('div');measureHover.className='measure-snap eskala-open-snap';measureHover.style.cssText='position:fixed;z-index:25;pointer-events:none;width:24px!important;height:24px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;text-indent:0!important;padding:0!important;transform:translate(-50%,-50%);color:#d71920!important';openReticle(measureHover,'snap');measureHover.hidden=true;document.body.append(measureHover)}
  if(!snapLayer){snapLayer=document.createElement('div');snapLayer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:24';document.body.append(snapLayer)}
  measureLabel.hidden=!active;measureLabel.textContent=ctx.touchGuide?'Mango: mover mira · Un dedo: girar · Toque: fijar · Doble toque: reiniciar':'Clic: medir · Arrastrar: girar · Derecho: panear · Rueda: zoom';
  if(!active){cancelTouchMeasure();touchNavigation.clear();clearMeasures();hideMeasureHover();if(leaving&&previousMeasureProjection!==null){const restore=previousMeasureProjection;previousMeasureProjection=null;ctx.setProjection(restore);}}
@@ -176,7 +198,7 @@ function previewMeasure(target,x,y){
  if(snapLayer)snapLayer.replaceChildren();
  const same=target?.p&&measurePoints.length===1&&target.p.distanceToSquared(measurePoints[0])<1e-12;
  measureHover.hidden=!target?.p||same;displayedSnap=measureHover.hidden?null:{target,x,y};
- if(target?.p&&!same){measureHover.style.left=target.x+'px';measureHover.style.top=target.y+'px';measureHover.dataset.kind=target.sourceKind||target.kind;measureHover.dataset.aligned=String(!!target.alignment);measureHover.textContent='';measureHover.classList.remove('free')}
+ if(target?.p&&!same){measureHover.style.left=target.x+'px';measureHover.style.top=target.y+'px';measureHover.dataset.kind=target.sourceKind||target.kind;measureHover.dataset.aligned=String(!!target.alignment);const size=mobileActive()&&mobileFine?'18px':'24px';measureHover.style.setProperty('width',size,'important');measureHover.style.setProperty('height',size,'important');measureHover.style.setProperty('color',target.alignment?'#16a34a':'#d71920','important');measureHover.classList.remove('free')}
  if(measurePoints.length!==1){clearProvisional();return}
  if(!Number.isFinite(x)||!Number.isFinite(y))return;
  elasticCursor={x,y,target:target?.p&&!same?target:null};
@@ -232,7 +254,7 @@ function openLoupe(){
  loupeCanvas=document.createElement('canvas');loupeCanvas.style.cssText='width:174px;height:174px;display:block';touchLoupe.append(loupeCanvas);
  loupeRenderer=new THREE.WebGLRenderer({canvas:loupeCanvas,antialias:true});loupeRenderer.setPixelRatio(Math.min(3,Math.max(2,devicePixelRatio||1)));loupeRenderer.setSize(174,174,false);loupeRenderer.outputColorSpace=renderer.outputColorSpace;loupeRenderer.toneMapping=renderer.toneMapping;loupeRenderer.toneMappingExposure=renderer.toneMappingExposure;
  const half=LOUPE_FIELD_MM/2000;loupeCamera=new THREE.OrthographicCamera(-half,half,half,-half,.00001,2000);
- loupeReticle=document.createElement('div');loupeReticle.style.cssText='position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);border:1px solid #16a34a;border-radius:50%;background:linear-gradient(#16a34a,#16a34a) center/18px 1px no-repeat,linear-gradient(#16a34a,#16a34a) center/1px 18px no-repeat;pointer-events:none;box-shadow:0 0 2px white';touchLoupe.append(loupeReticle);
+ loupeReticle=document.createElement('div');loupeReticle.style.cssText='position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);color:#16a34a;pointer-events:none;background:transparent';openReticle(loupeReticle,'snap');touchLoupe.append(loupeReticle);
  loupeCaption=document.createElement('div');loupeCaption.style.cssText='position:absolute;bottom:15px;left:8px;right:8px;text-align:center;font:600 10px system-ui;color:#005d91;background:#fffffff0;border-radius:8px;padding:3px;pointer-events:none';touchLoupe.append(loupeCaption);document.body.append(touchLoupe);enableLoupeDrag();
 }
 function updateTouchAim(x,y){
@@ -267,7 +289,7 @@ function renderLoupe(){
 }
 function touchSnapshotMeasure(){const v=[...touchNavigation.values()];return v.length<2?null:{x:(v[0].x+v[1].x)/2,y:(v[0].y+v[1].y)/2,span:Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)}}
 function panTouchMeasure(dx,dy){ctx.camera.updateMatrixWorld(true);const shift=new THREE.Vector3().setFromMatrixColumn(ctx.camera.matrixWorld,0).multiplyScalar(-dx*worldPerPixel()).addScaledVector(new THREE.Vector3().setFromMatrixColumn(ctx.camera.matrixWorld,1),dy*worldPerPixel());ctx.camera.position.add(shift);controls.target.add(shift);controls.update()}
-let mobileResult=null;let mobilePanel=null,mobileCross=null,mobileFix=null,mobileStatus=null,mobileNav='move',mobileFine=true,mobileAim=null,mobileLastAim=0,mobileDirty=true,mobilePivot=null,mobileView=null,mobileNudge=null,mobileLoupeOn=true,mobileLastFrame=0;
+let mobileResult=null;let mobilePanel=null,mobileCross=null,mobileAimReticle=null,mobileFix=null,mobileStatus=null,mobileNav='move',mobileFine=true,mobileAim=null,mobileLastAim=0,mobileDirty=true,mobilePivot=null,mobileView=null,mobileNudge=null,mobileLoupeOn=true,mobileLastFrame=0;
 let mobileTapTimer=0,mobilePendingTap=null;const MOBILE_DOUBLE_MS=300;
 function cancelMobileTap(){clearTimeout(mobileTapTimer);mobileTapTimer=0;mobilePendingTap=null}
 function mobileTap(){const now=performance.now();if(mobilePendingTap&&now-mobilePendingTap.time<=MOBILE_DOUBLE_MS){cancelMobileTap();clearMeasures();hideMeasureHover();mobileDirty=true;mobileUpdate(true);return;}cancelMobileTap();const c=mobileCenter(),t=measureTarget(c.x,c.y,'touch');mobilePendingTap={time:now,target:t?.p?{...t,p:t.p.clone()}:null};mobileTapTimer=setTimeout(()=>{const pending=mobilePendingTap;cancelMobileTap();if(measureMode&&mobileActive()&&pending?.target){selectMeasurePoint(pending.target);mobileDirty=true;mobileUpdate(true)}else if(measureMode&&mobileActive()&&pending){mobileDirty=true;mobileUpdate(true);if(mobileStatus)mobileStatus.textContent='Sin enganche · Busca una arista o un punto';}},MOBILE_DOUBLE_MS);}
@@ -280,14 +302,14 @@ function mobileUpdate(force=false){
  const make=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='font:600 13px system-ui;color:white;background:#304459;border:1px solid #7690a6;border-radius:6px;padding:9px 12px;touch-action:manipulation';b.onclick=fn;mobilePanel.append(b);return b};
  make('+',()=>{const c=mobileCenter();zoomAt(c.x,c.y,-180);mobileDirty=true});
  make('−',()=>{const c=mobileCenter();zoomAt(c.x,c.y,180);mobileDirty=true});
- const fine=make('Precisión ✓',()=>{mobileFine=!mobileFine;fine.textContent=mobileFine?'Precisión ✓':'Precisión';fine.style.background=mobileFine?'#0078b8':'#304459'});fine.style.background='#0078b8';
+ const fine=make('Precisión ✓',()=>{mobileFine=!mobileFine;fine.textContent=mobileFine?'Precisión ✓':'Precisión';fine.style.background=mobileFine?'#0078b8':'#304459';mobileDirty=true;mobileUpdate(true)});fine.style.background='#0078b8';
  make('Encuadrar',()=>{standardView(1,1,1);mobilePivot=null;mobileDirty=true});
  make('Centrar',()=>{const c=mobileCenter(),p=localOrbitPivot(c.x,c.y);if(p){const dir=ctx.camera.getWorldDirection(new THREE.Vector3());const depth=p.clone().sub(ctx.camera.position).dot(dir);if(depth>0)controls.target.copy(ctx.camera.position).addScaledVector(dir,depth);mobilePivot=p;controls.update()}mobileDirty=true});
  mobileView=document.createElement('select');mobileView.setAttribute('aria-label','Orientación');for(const [n,v] of [['Vistas',''],['Frontal','0,0,1'],['Posterior','0,0,-1'],['Izquierda','-1,0,0'],['Derecha','1,0,0'],['Superior','0,1,0'],['Inferior','0,-1,0'],['Isométrica','1,1,1']])mobileView.add(new Option(n,v));mobileView.onchange=()=>{if(mobileView.value){standardView(...mobileView.value.split(',').map(Number));mobilePivot=null;mobileDirty=true}mobileView.value=''};mobilePanel.append(mobileView);
  const loupeToggle=make('Lupa ✓',()=>{mobileLoupeOn=!mobileLoupeOn;loupeToggle.textContent=mobileLoupeOn?'Lupa ✓':'Lupa';mobileDirty=true;if(!mobileLoupeOn)hideLoupe()});
  const measureToggle=make('Medir',()=>{const b=[...document.querySelectorAll('#presentationBar button')].find(b=>b.textContent==='Medir');if(b)toggleMeasure(b);mobileDirty=true});measureToggle.id='mobileMeasureToggle';
  mobileStatus=document.createElement('span');mobileStatus.style.cssText='width:100%;text-align:center;font-size:12px';mobilePanel.append(mobileStatus);mobileResult=document.createElement('output');mobileResult.className='eskala-measure-result';mobileResult.setAttribute('aria-live','polite');mobileResult.hidden=true;mobilePanel.append(mobileResult);document.body.append(mobilePanel);
- mobileCross=document.createElement('div');mobileCross.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;border:1px solid #0078b8;border-radius:50%;pointer-events:none;z-index:26;background:linear-gradient(#0078b8,#0078b8) center/24px 1px no-repeat,linear-gradient(#0078b8,#0078b8) center/1px 24px no-repeat';const handle=document.createElement('div');handle.setAttribute('aria-label','Mango para arrastrar la mira');handle.style.cssText='position:absolute;left:19px;top:19px;width:78px;height:40px;transform:rotate(45deg);transform-origin:0 50%;margin-top:-20px;pointer-events:auto;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center;';const shaft=document.createElement('div');shaft.style.cssText='width:68px;height:6px;border-radius:4px;background:#0078b8;border:1px solid #d5f3ff;box-shadow:0 1px 3px #0007;pointer-events:none';handle.append(shaft);const grip=document.createElement('div');grip.style.cssText='position:absolute;right:4px;width:34px;height:16px;border-radius:7px;background:#0078b8;border:2px solid #cceeff;box-shadow:0 1px 4px #0006;pointer-events:none';handle.append(grip);mobileCross.append(handle);
+ mobileCross=document.createElement('div');mobileCross.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;pointer-events:none;z-index:26;color:#0078b8;background:transparent';mobileAimReticle=openReticle(mobileCross,'aim');const handle=document.createElement('div');handle.setAttribute('aria-label','Mango para arrastrar la mira');handle.style.cssText='position:absolute;left:19px;top:19px;width:78px;height:40px;transform:rotate(45deg);transform-origin:0 50%;margin-top:-20px;pointer-events:auto;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center;';const shaft=document.createElement('div');shaft.style.cssText='width:68px;height:6px;border-radius:4px;background:#0078b8;border:1px solid #d5f3ff;box-shadow:0 1px 3px #0007;pointer-events:none';handle.append(shaft);const grip=document.createElement('div');grip.style.cssText='position:absolute;right:4px;width:34px;height:16px;border-radius:7px;background:#0078b8;border:2px solid #cceeff;box-shadow:0 1px 4px #0006;pointer-events:none';handle.append(grip);mobileCross.append(handle);
  handle.addEventListener('pointerdown',e=>{if(!measureMode||miraHandleDrag)return;e.preventDefault();e.stopPropagation();miraHandleDrag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,drag:false};handle.setPointerCapture(e.pointerId);handle.style.cursor='grabbing'});
  handle.addEventListener('pointermove',e=>{if(miraHandleDrag?.id!==e.pointerId)return;e.preventDefault();e.stopPropagation();if(!miraHandleDrag.drag&&Math.hypot(e.clientX-miraHandleDrag.startX,e.clientY-miraHandleDrag.startY)>7)miraHandleDrag.drag=true;if(!miraHandleDrag.drag)return;moveAim(e.clientX-miraHandleDrag.x,e.clientY-miraHandleDrag.y);miraHandleDrag.x=e.clientX;miraHandleDrag.y=e.clientY;mobileUpdate(true)});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,e=>{if(miraHandleDrag?.id!==e.pointerId)return;e.preventDefault();e.stopPropagation();const d=miraHandleDrag;miraHandleDrag=null;if(type==='pointerup'&&!d.drag&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<=7)mobileTap();handle.style.cursor='grab';if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId)});
@@ -300,6 +322,8 @@ function mobileUpdate(force=false){
  if(!ctx.touchGuide){if(mobileResult)mobileResult.hidden=true;hideLoupe();mobileStatus.textContent='Clic: fijar · Arrastrar: girar · Rueda: zoom';return}
  const c=mobileCenter(),now=performance.now();mobileCross.style.left=c.x+'px';mobileCross.style.top=c.y+'px';
  if(force||(mobileDirty&&now-mobileLastAim>65)||now-mobileLastAim>400){mobileLastAim=now;mobileDirty=false;mobileAim=measureTarget(c.x,c.y,'touch');previewMeasure(mobileAim,c.x,c.y)}
+ // Al acercarse ambas reticulas, conservar solo las esquinas de enganche; el mango sigue activo.
+ if(mobileAimReticle){const snap=displayedSnap?.target;mobileAimReticle.style.visibility=snap&&Math.hypot(snap.x-c.x,snap.y-c.y)<=24?'hidden':'visible';}
  mobileStatus.textContent=(measurePoints.length===1?'Segundo punto':'Primer punto')+' · '+(mobileAim?.p?(mobileAim.alignment?mobileAim.alignment+' ✓'+(mobileAim.projected?' (proyección)':'')+' · ':'')+'Toca para fijar · Doble toque: reiniciar':'Sin enganche · Busca una arista o un punto');
  if(mobileResult){const done=dimensions.at(-1),pending=measurePoints.length===1&&mobileAim?.p&&mobileAim.p.distanceToSquared(measurePoints[0])>1e-12;const result=done?'Medida: '+done.label.textContent:pending?'Provisional: '+Math.round(measurePoints[0].distanceTo(mobileAim.p)*1000).toLocaleString('es-ES')+' mm':'';if(mobileResult.textContent!==result)mobileResult.textContent=result;mobileResult.hidden=!result;if(done)mobileStatus.textContent='Medida fijada · Toca para empezar otra';}
  // Reuse the magnifier after the WebGL frame, with a fixed aim rather than a finger.
@@ -398,7 +422,7 @@ function selectMeasurePoint(target){
  clearProvisional();
  const p=target.p.clone();
  if(!measureMarks){measureMarks=new THREE.Group();scene.add(measureMarks)}
- const marker=new THREE.Points(new THREE.BufferGeometry().setFromPoints([p]),new THREE.PointsMaterial({color:0xd71920,size:5,sizeAttenuation:false,depthTest:false,depthWrite:false}));marker.renderOrder=1000;measureMarks.add(marker);
+ const marker=fixedPointMarker(p);measureMarks.add(marker);
  measurePoints.push(p);
  if(measurePoints.length===1){measureLabel.textContent='Primer punto seleccionado. Puedes girar y acercarte para buscar el segundo.';return}
  const [a,b]=measurePoints,delta=b.clone().sub(a);
@@ -410,14 +434,14 @@ function selectMeasurePoint(target){
 }
 renderer.domElement.addEventListener('pointerup',e=>{
  if(e.pointerType==='touch'&&touchNavigation.has(e.pointerId)){touchMeasureUp(e);return;}
- if(desktopOrbit?.id===e.pointerId){e.preventDefault();e.stopImmediatePropagation();const d=desktopOrbit;desktopOrbit=null;if(renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);if(measureMode&&!d.drag&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<=4){const t=confirmedDesktopSnap(e,d.snap);if(t)selectMeasurePoint(t);else if(measureLabel)measureLabel.textContent='Sin enganche confirmado · Acerca el cursor hasta ver el punto rojo.';hideMeasureHover();if(measurePoints.length===1)previewMeasure(null,e.clientX,e.clientY)}else if(measureMode&&measurePoints.length===1)previewMeasure(null,e.clientX,e.clientY);return;}
+ if(desktopOrbit?.id===e.pointerId){e.preventDefault();e.stopImmediatePropagation();const d=desktopOrbit;desktopOrbit=null;if(renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);if(measureMode&&!d.drag&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<=4){const t=confirmedDesktopSnap(e,d.snap);if(t)selectMeasurePoint(t);else if(measureLabel)measureLabel.textContent='Sin enganche confirmado · Acerca el cursor hasta ver las esquinas de enganche.';hideMeasureHover();if(measurePoints.length===1)previewMeasure(null,e.clientX,e.clientY)}else if(measureMode&&measurePoints.length===1)previewMeasure(null,e.clientX,e.clientY);return;}
  if(e.pointerType==='touch')measureTouches.delete(e.pointerId);
  const press=measurePress;
  if(!press||press.id!==e.pointerId)return;
  measurePress=null;
  if(!measureMode||press.drag||Math.hypot(e.clientX-press.x,e.clientY-press.y)>5)return;
  const target=e.pointerType==='touch'?measureTarget(e.clientX,e.clientY,e.pointerType):confirmedDesktopSnap(e,press.snap);
- if(target)selectMeasurePoint(target);else if(measureLabel)measureLabel.textContent='Sin enganche confirmado · Busca el punto rojo.';hideMeasureHover();
+ if(target)selectMeasurePoint(target);else if(measureLabel)measureLabel.textContent='Sin enganche confirmado · Busca las esquinas de enganche.';hideMeasureHover();
 },true);
 for(const event of ['pointercancel','lostpointercapture'])renderer.domElement.addEventListener(event,e=>{if(touchNavigation.has(e.pointerId)){touchMeasureUp(e,true);return}measureTouches.delete(e.pointerId);if(desktopOrbit?.id===e.pointerId)desktopOrbit=null;if(measurePress?.id===e.pointerId)measurePress=null},true);
 addEventListener('blur',()=>{desktopOrbit=null;measurePress=null;measureTouches.clear();touchNavigation.clear();cancelTouchMeasure();hideMeasureHover()});
