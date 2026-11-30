@@ -389,10 +389,17 @@
  function pendingWhatsApp(){try{return JSON.parse(localStorage.getItem(pendingWhatsAppKey)||'{}')||{}}catch{return {}}}
  function savePendingWhatsApp(role,item){const all=pendingWhatsApp();if(item)all[role]=item;else delete all[role];localStorage.setItem(pendingWhatsAppKey,JSON.stringify(all));}
  function currentWhatsAppRole(){const path=location.pathname;if(/visor\.html$/i.test(path))return new URLSearchParams(location.search).get('acceso')==='director'?'direction':null;return /direccion\.html$/i.test(path)?(new URLSearchParams(location.search).get('preview')==='central'?null:'direction'):(/index\.html$|\/$/i.test(path)?'central':null);}
+ // El mensaje se reconstruye también al recuperar un envío anterior.
+ function confirmedShareTarget(item){
+   const url=item.url,title=item.name||'Diseño 3D';
+   if(item.channel==='email')return 'mailto:?subject='+encodeURIComponent('ESKALA Studio · '+title)+'&body='+encodeURIComponent('Te comparto «'+title+'» para verlo y medirlo en ESKALA Studio.\n\n'+url);
+   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+   return (mobile?'https://wa.me/?text=':'https://web.whatsapp.com/send?text=')+encodeURIComponent('ESKALA · '+title+'\n'+url);
+ }
  let whatsappOverlay=null;
  function whatsappDialog(item,first=false){
    if(whatsappOverlay)return Promise.resolve(null);
-   const {role,id,name,recipient,hours,url,target,accessId}=item;const isEmail=item.channel==='email',channelName=isEmail?'Correo electrónico':'WhatsApp';
+   const {role,id,name,recipient,hours,url,accessId}=item;const target=confirmedShareTarget(item);const isEmail=item.channel==='email',channelName=isEmail?'Correo electrónico':'WhatsApp';
    return new Promise(resolve=>{
      const overlay=document.createElement('div');whatsappOverlay=overlay;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#101c2bea;display:grid;place-items:center;padding:18px';
      const panel=document.createElement('div');panel.style.cssText='background:#172638;color:white;border:1px solid #52647b;border-radius:14px;padding:22px;display:grid;gap:12px;width:min(440px,90vw);box-sizing:border-box;font:15px system-ui;max-height:90vh;overflow:auto';
@@ -418,9 +425,8 @@
    const role=origin==='direction'?'direction':'central';
    const previous=pendingWhatsApp()[role];if(previous)return whatsappDialog(previous);
    try{localStorage.setItem(pendingWhatsAppKey,JSON.stringify(pendingWhatsApp()))}catch{throw Error('Activa el almacenamiento del navegador para poder recuperar el envío pendiente.')}
-   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
    const {url,access}=await createThirdPartyAccess(id,recipient,'',channel,ttlHours,origin,true);
-   const title=name||'Diseño 3D';const target=channel==='email'?'mailto:?subject='+encodeURIComponent('ESKALA Studio · '+title)+'&body='+encodeURIComponent('Te comparto «'+title+'» para que puedas verlo y recorrerlo en 3D con ESKALA Studio.\n\n'+url):(mobile?'https://wa.me/?text=':'https://web.whatsapp.com/send?text=')+encodeURIComponent(title+'\n'+url);
+   const target=confirmedShareTarget({channel,name,url});
    const item={role,id,channel,name:name||'Diseño 3D',recipient:access.recipient||recipient,hours:ttlHours,url,target,accessId:access.id};
    try{savePendingWhatsApp(role,item)}catch(e){try{await permission('/shares/revoke',{id:access.id},role)}catch{}throw Error('No se pudo guardar el envío pendiente. Vuelve a intentarlo.')}
    return whatsappDialog(item,true);
@@ -464,5 +470,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:185,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:194,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
