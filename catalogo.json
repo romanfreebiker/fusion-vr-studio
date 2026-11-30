@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-11-27T05:49:24.766Z",
+  "actualizado": "2026-11-30T07:32:49.404Z",
   "modelos": [
+    {
+      "id": "puerta-zona-generador-cerrada-mx2yam6j",
+      "nombre": "puerta zona generador cerrada",
+      "categoria": "Puertas",
+      "descripcion": "",
+      "archivo": "modelos/puerta-zona-generador-cerrada-mx2yam6j.glb",
+      "miniatura": "miniaturas/puerta-zona-generador-cerrada-mx2yam6j.jpg",
+      "bytes": 6173352,
+      "fecha": "2026-11-30T07:32:49.404Z"
+    },
     {
       "id": "escalera-recta-lateral-interior-mwyk90ue",
       "nombre": "escalera recta lateral(interior)",
