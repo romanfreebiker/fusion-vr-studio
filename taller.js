@@ -17,6 +17,9 @@
    return !!w?.active&&(w.hash===h||(Array.isArray(w.deliveryAccesses)&&w.deliveryAccesses.some(a=>a.primaryHash===w.hash&&a.hash===h)));
  }
  const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
+ const shortSecret=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const isShortKey=k=>/^[A-Za-z0-9_-]{16}$/.test(k||'');
+ const shortRecord=(w,h)=>w?.active&&Array.isArray(w.deliveryAccesses)?w.deliveryAccesses.find(a=>a.kind==='short-v1'&&a.primaryHash===w.hash&&a.hash===h):null;
  async function read(file){const r=await fetch(raw+file+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('No se pudo cargar '+file);return r.json()}
  let cloudPromise=null;
  function normalize(d){
@@ -36,11 +39,11 @@
    if(cloudPromise)return cloudPromise;
    cloudPromise=(async()=>{
      const {initializeApp,getApps}=await import('https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js');
-     const {getFirestore,doc,getDoc,setDoc,onSnapshot,runTransaction}=await import('https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js');
+     const {getFirestore,doc,getDoc,getDocFromServer,setDoc,onSnapshot,runTransaction}=await import('https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js');
      let app=getApps().find(a=>a.options&&a.options.projectId===firebaseConfig.projectId);
      if(!app)app=initializeApp(firebaseConfig,'eskala-taller-v1');
      const db=getFirestore(app), ref=doc(db,'taller_data','eskala');
-     return {db,ref,getDoc,setDoc,onSnapshot,runTransaction};
+     return {db,ref,getDoc,getDocFromServer,setDoc,onSnapshot,runTransaction};
    })();
    return cloudPromise;
  }
@@ -96,12 +99,22 @@
    const tabletJobs=(d.tabletJobs||[]).filter(j=>!assignedIds.has(j.design)).map(j=>({...j,tabletOnly:true,worker:null,workerInfo:null,model:c.modelos.find(m=>m.id===j.design)})).filter(j=>j.model);
    return {tablet:d.tablet||null,workers,assignedJobs:assigned,tabletJobs,jobs:[...tabletJobs,...assigned]};
  }
+ // Los nuevos enlaces cortos consultan permisos vigentes en servidor, sin fallback legacy.
+ async function liveWorkerData(){
+   const C=await cloud(),snap=await C.getDocFromServer(C.ref);
+   if(!snap.exists())throw Error('No existe la gestión de Taller');
+   return normalize(snap.data());
+ }
  async function worker(key){
-   if(!/^[a-f0-9]{48}$/.test(key||''))throw Error('Enlace de operario no válido');
-   const [d,h,c]=await Promise.all([data(),hash(key),read('catalogo.json')]);
-   const w=d.workers.find(x=>workerHashMatches(x,h));if(!w)throw Error('Acceso de operario retirado');
+   const short=isShortKey(key);
+   if(!short&&!/^[a-f0-9]{48}$/.test(key||''))throw Error('Enlace de operario no válido');
+   const [d,h,c]=await Promise.all([short?liveWorkerData():data(),hash(key),read('catalogo.json')]);
+   const w=d.workers.find(x=>short?!!shortRecord(x,h):workerHashMatches(x,h));
+   if(!w)throw Error('Acceso de operario retirado');
    const jobs=d.jobs.filter(j=>j.worker===w.id).map(j=>({...j,model:c.modelos.find(m=>m.id===j.design)})).filter(j=>j.model);
-   return {w,jobs};
+   const deliveryDesign=short?String(shortRecord(w,h)?.designId||''):'';
+   if(deliveryDesign&&!jobs.some(j=>j.design===deliveryDesign))throw Error('Trabajo no asignado o retirado');
+   return {w,jobs,deliveryDesign};
  }
  async function tablet(key){
    if(!/^[a-f0-9]{48}$/.test(key||''))throw Error('Enlace de Terminal Taller no válido');
@@ -123,48 +136,69 @@
  function viewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','taller');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  function tabletViewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','tablet');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  const centralViewer=tabletViewer;
- // Mantener la clave original y las autorizaciones de entrega existentes.
- // Central puede emitir otra clave tras verificar su autorización real;
- // Terminal necesita su propia clave vigente. Firestore conserva solo hashes.
+ // No se comparte una URL larga ni la clave principal. Comprobar la ruta
+ // pública y su JPEG antes de emitir un enlace. Prioridad al dominio corto.
+ async function resolveWorkerShareOrigin(){
+   const origins=['https://eskala.roman62.workers.dev','https://eskala-permisos.taller-mantenimiento.workers.dev'];
+   async function probe(base){
+     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+     try{
+       const r=await fetch(base+'/t/AAAAAAAAAAAAAAAA',{cache:'no-store',credentials:'omit',signal:controller.signal});
+       if(!r.ok||!(await r.text()).includes('taller-short-r196'))return false;
+       const img=await fetch(base+'/card-taller-v1.jpg',{method:'HEAD',cache:'no-store',credentials:'omit',signal:controller.signal});
+       return img.ok&&/^image\/jpeg/i.test(img.headers.get('Content-Type')||'');
+     }catch{return false}finally{clearTimeout(timer)}
+   }
+   for(const base of origins)if(await probe(base))return base;
+   throw Error('El servicio de enlace corto de Taller todavía no está disponible. Actualiza ESKALA y vuelve a intentarlo; no se enviará un enlace incorrecto.');
+ }
  async function prepareWorkerShare(workerId,designId='',terminalKey='',allowCentral=false){
-   const d=await ensureCloud(),w=d.workers.find(x=>x.id===workerId&&x.active);
+   designId=String(designId||'');
+   const d=await liveWorkerData(),w=d.workers.find(x=>x.id===workerId&&x.active);
    if(!w)throw Error('Operario no disponible');
    const assigned=x=>!designId||(x.jobs||[]).some(j=>j.worker===workerId&&j.design===designId);
    if(!assigned(d))throw Error('Primero adjudica este trabajo al operario.');
    const get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
-   const cacheKey='eskala-taller-delivery-key:'+workerId;
-   let key='';
-   for(const candidate of [get('eskala-taller-key:'+workerId),get(cacheKey)]){
-     if(/^[a-f0-9]{48}$/.test(candidate||'')&&workerHashMatches(w,await hash(candidate))){key=candidate;break}
+   const cacheKey='eskala-taller-short-r196:'+workerId+':'+designId;
+   const base=await resolveWorkerShareOrigin();
+   let key=get(cacheKey);
+   if(isShortKey(key)){
+     const record=shortRecord(w,await hash(key));
+     if(record&&String(record.designId||'')===designId)return {url:base+'/t/'+key,recipient:w.label,designId};
    }
-   if(!key){
-     const candidates=[terminalKey,get('eskala-tablet-taller-key'),get('eskala-taller-tablet-key'),get('eskala-central-taller-key')];
-     let terminalHash='',centralAuthorized=false;
-     for(const candidate of new Set(candidates)){
-       if(!/^[a-f0-9]{48}$/.test(candidate||''))continue;
-       const h=await hash(candidate);
-       if(d.tablet?.active&&d.tablet.hash===h){terminalHash=h;break}
-     }
-     if(!terminalHash&&allowCentral){
-       if(!window.FusionDistribution?.centralLogin)throw Error('No se pudo verificar Central. Actualiza ESKALA.');
-       await window.FusionDistribution.centralLogin();
-       centralAuthorized=true;
-     }
-     if(!terminalHash&&!centralAuthorized)throw Error('Acceso del Terminal no disponible o retirado. Abre el Terminal desde su enlace autorizado.');
-     const primaryHash=w.hash;
-     key=secret();
-     const deliveryHash=await hash(key);
-     await change('',x=>{
-       if(!centralAuthorized&&(!x.tablet?.active||x.tablet.hash!==terminalHash))throw Error('Acceso del Terminal retirado');
-       const row=x.workers.find(y=>y.id===workerId&&y.active);
-       if(!row||row.hash!==primaryHash||!assigned(x))throw Error('El operario o la adjudicación han cambiado.');
-       const old=(Array.isArray(row.deliveryAccesses)?row.deliveryAccesses:[]).filter(a=>a.primaryHash===primaryHash);
-       if(!old.some(a=>a.hash===deliveryHash))old.push({hash:deliveryHash,primaryHash});
-       row.deliveryAccesses=old;
-     });
-     try{localStorage.setItem(cacheKey,key)}catch{}
+   // Los accesos anteriores sirven como autorización si siguen vigentes.
+   let localAuthorizationHash='';
+   for(const candidate of [get('eskala-taller-key:'+workerId),get('eskala-taller-delivery-key:'+workerId)]){
+     if(!/^[a-f0-9]{48}$/.test(candidate||''))continue;
+     const h=await hash(candidate);
+     if(workerHashMatches(w,h)){localAuthorizationHash=h;break}
    }
-   return {url:designId?viewer(key,designId):link(key),recipient:w.label,designId};
+   const candidates=[terminalKey,get('eskala-tablet-taller-key'),get('eskala-taller-tablet-key'),get('eskala-central-taller-key')];
+   let terminalHash='',centralAuthorized=false;
+   for(const candidate of new Set(candidates)){
+     if(!/^[a-f0-9]{48}$/.test(candidate||''))continue;
+     const h=await hash(candidate);
+     if(d.tablet?.active&&d.tablet.hash===h){terminalHash=h;break}
+   }
+   if(!localAuthorizationHash&&!terminalHash&&allowCentral){
+     if(!window.FusionDistribution?.centralLogin)throw Error('No se pudo verificar Central. Actualiza ESKALA.');
+     await window.FusionDistribution.centralLogin();centralAuthorized=true;
+   }
+   if(!localAuthorizationHash&&!terminalHash&&!centralAuthorized)throw Error('Acceso del Terminal no disponible o retirado. Abre el Terminal desde su enlace autorizado.');
+   const primaryHash=w.hash;key=shortSecret();const deliveryHash=await hash(key);
+   await change('',x=>{
+     const row=x.workers.find(y=>y.id===workerId&&y.active);
+     if(!row||row.hash!==primaryHash||!assigned(x))throw Error('El operario o la adjudicación han cambiado.');
+     const localValid=localAuthorizationHash&&workerHashMatches(row,localAuthorizationHash);
+     const terminalValid=terminalHash&&x.tablet?.active&&x.tablet.hash===terminalHash;
+     if(!centralAuthorized&&!localValid&&!terminalValid)throw Error('La autorización de envío ya no está vigente.');
+     if(x.workers.some(y=>y.hash===deliveryHash||y.deliveryAccesses?.some(a=>a.hash===deliveryHash)))throw Error('No se pudo generar un enlace único. Repite el envío.');
+     const old=(Array.isArray(row.deliveryAccesses)?row.deliveryAccesses:[]).filter(a=>a.primaryHash===primaryHash);
+     old.push({kind:'short-v1',hash:deliveryHash,primaryHash,designId});
+     row.deliveryAccesses=old;
+   });
+   try{localStorage.setItem(cacheKey,key)}catch{}
+   return {url:base+'/t/'+key,recipient:w.label,designId};
  }
  function workerShareTargets(item,name=''){
    const subject='ESKALA Taller · '+(name||'Mis trabajos');
