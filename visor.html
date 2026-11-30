@@ -220,7 +220,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 <script type="module">
 window.__vrBootStarted=true;
 import * as THREE from 'three';
-import {createMeasurement} from './medicion.js?v=192';
+import {createMeasurement,rememberTechnicalSourceColors,freezeProjectionView,measureProjectionFrame} from './medicion.js?v=193';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {VRButton} from 'three/addons/webxr/VRButton.js';
@@ -1341,7 +1341,19 @@ versionLabel.textContent='Visor VR 0.81 · A Rescate en mando derecho';
 versionLabel.style.cssText='position:absolute;bottom:12px;left:12px;z-index:5;background:#102b32;padding:6px 10px;border-radius:6px;font:13px system-ui;color:#9bf5d5';
 // El cartel de diagnóstico no se muestra en ningún modo.
 function resizeOrtho(){const a=innerWidth/innerHeight;orthoCamera.left=-orthoHeight*a/2;orthoCamera.right=orthoHeight*a/2;orthoCamera.top=orthoHeight/2;orthoCamera.bottom=-orthoHeight/2;orthoCamera.updateProjectionMatrix()}
-function setProjection(orthogonal){if(orthogonal===camera.isOrthographicCamera)return;if(orthogonal&&walkingMode)setPresentationMode(false);const prev=camera;const span=prev.isOrthographicCamera?orthoHeight/prev.zoom:2*prev.position.distanceTo(controls.target)*Math.tan(THREE.MathUtils.degToRad(perspectiveCamera.fov/2));camera=orthogonal?orthoCamera:perspectiveCamera;camera.position.copy(prev.position);camera.quaternion.copy(prev.quaternion);camera.up.copy(prev.up);if(orthogonal){orthoHeight=Math.max(.001,span);camera.zoom=1;resizeOrtho()}else{const offset=prev.position.clone().sub(controls.target).normalize();camera.position.copy(controls.target).addScaledVector(offset,Math.max(.08,span/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)))))}controls.object=camera;controls.update();if(projectionButton){projectionButton.textContent=orthogonal?'Ortogonal':'Perspectiva';projectionButton.setAttribute('aria-pressed',String(orthogonal))}hideMeasureHover()}
+function setProjection(orthogonal,keepFocus=false){
+ if(orthogonal===camera.isOrthographicCamera){if(keepFocus){orbitZoomPending=0;freezeProjectionView(camera,controls);}return;}
+ if(orthogonal&&walkingMode)setPresentationMode(false);
+ orbitZoomPending=0;freezeProjectionView(camera,controls);
+ const prev=camera;
+ const span=prev.isOrthographicCamera?orthoHeight/prev.zoom:keepFocus?measureProjectionFrame(THREE,prev,controls,model):2*prev.position.distanceTo(controls.target)*Math.tan(THREE.MathUtils.degToRad(prev.getEffectiveFOV()/2));
+ camera=orthogonal?orthoCamera:perspectiveCamera;
+ camera.position.copy(prev.position);camera.quaternion.copy(prev.quaternion);camera.up.copy(prev.up);
+ if(orthogonal){orthoHeight=Math.max(.001,span);camera.zoom=1;resizeOrtho()}
+ else{const offset=prev.position.clone().sub(controls.target).normalize();camera.position.copy(controls.target).addScaledVector(offset,Math.max(.08,span/(2*Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()/2)))))}
+ controls.object=camera;controls.update();camera.updateMatrixWorld(true);
+ if(projectionButton){projectionButton.textContent=orthogonal?'Ortogonal':'Perspectiva';projectionButton.setAttribute('aria-pressed',String(orthogonal))}hideMeasureHover()
+}
 function standardView(x,y,z){if(!model)return;if(walkingMode)setPresentationMode(false);setProjection(true);const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());const extent=Math.max(size.x,size.y,size.z,.01);orthoHeight=extent*1.8/Math.min(1,innerWidth/innerHeight);camera.zoom=1;resizeOrtho();controls.target.copy(center);camera.position.copy(center).addScaledVector(new THREE.Vector3(x,y,z).normalize(),extent*2+1);camera.up.set(0,1,0);if(Math.abs(y)===1&&x===0&&z===0)camera.position.z+=extent*.000001;camera.lookAt(center);controls.enabled=true;controls.enableRotate=true;controls.update();hideMeasureHover()}
 function worldPerPixel(){return camera.isOrthographicCamera?orthoHeight/camera.zoom/innerHeight:2*camera.position.distanceTo(controls.target)*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/innerHeight}
 
@@ -1831,6 +1843,7 @@ async function openModel(){
       case '-x': next.rotateZ(-Math.PI/2); break;
       case '-y': next.rotateX(Math.PI); break;
     }
+    rememberTechnicalSourceColors(THREE,next);
     const sourceMaterials=inspectMaterials(next);
     detectedMaterials.textContent=sourceMaterials.lines.join('\n')||'No hay materiales reconocibles.';
     if(appearance.value==='library'){
