@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-11-30T07:32:49.404Z",
+  "actualizado": "2026-11-30T07:33:02.381Z",
   "modelos": [
+    {
+      "id": "puerta-zona-generador-despiece-pletinas-mx2yaz0c",
+      "nombre": "puerta zona generador despiece pletinas",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/puerta-zona-generador-despiece-pletinas-mx2yaz0c.glb",
+      "miniatura": "miniaturas/puerta-zona-generador-despiece-pletinas-mx2yaz0c.jpg",
+      "bytes": 1001184,
+      "fecha": "2026-11-30T07:33:02.381Z"
+    },
     {
       "id": "puerta-zona-generador-cerrada-mx2yam6j",
       "nombre": "puerta zona generador cerrada",
