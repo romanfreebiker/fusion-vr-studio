@@ -130,10 +130,10 @@
    const c=await read('catalogo.json');
    return {w,jobs:d.jobs.filter(j=>j.worker===id).map(j=>({...j,model:c.modelos.find(m=>m.id===j.design)})).filter(j=>j.model)};
  }
- function link(key){const u=new URL('taller.html',location.href);u.hash=key;return u.href}
+ function link(key){const u=new URL('taller.html',location.href);if(isShortKey(key))u.searchParams.set('v','196');u.hash=key;return u.href}
  function tabletLink(key){const u=new URL('tablet-taller.html',location.href);u.hash=key;return u.href}
  const centralLink=tabletLink;
- function viewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','taller');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
+ function viewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','taller');u.searchParams.set('v',isShortKey(key)?'196':'148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  function tabletViewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','tablet');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  const centralViewer=tabletViewer;
  // No se comparte una URL larga ni la clave principal. Comprobar la ruta
