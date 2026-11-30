@@ -33,9 +33,60 @@ body{background:var(--ldh-bg-gradient);color:#172b43}
 .eskala-corpnav button.active,#presentationBar>button[aria-pressed=true],#presentationBar>button.confirmed{background:#12445a;border-color:var(--ldh-accent);color:#fff}
 :root{--bg:#e8eff6;--panel:#0b1629;--line:#33445d;--ink:#edf6ff;--muted:#9fb3d1;--cyan:#38bdf8}header{background:var(--ldh-band);color:var(--ldh-ink);border-bottom-color:var(--ldh-accent)}.worker,.job,.designrow,.assignment,.assignment-worker{background:var(--ldh-card-gradient);color:var(--ldh-ink)}.worker>h2,.dialoghead{background:var(--ldh-panel);color:var(--ldh-ink)}main>.muted,.summary,.status{color:#334c65}.worker .muted,.assignment .muted,.job .muted,.designrow .muted{color:var(--ldh-muted)}.toolbar button,.toolbar input,.toolbar select{color:var(--ldh-ink);background:#162a43}</style>
 
-<header>
- <img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA">
- <button id="editAuth" style="display:none;background:#12384c;border:1px solid #18a8c8;color:white;padding:8px 11px;border-radius:8px;font-weight:700">Activar gestión</button><div class="status" id="status">Conectando con Taller…</div>
+
+<style id="eskala-terminal-taller-corporate">
+/* Misma identidad visual que Direccion; estados de produccion conservados. */
+html{min-height:100%}
+body{min-height:100vh}
+.eskala-terminal-band{position:sticky;top:0;z-index:100;background:var(--ldh-band);border-bottom:1px solid var(--ldh-accent);box-shadow:0 4px 22px #02080e66;padding:8px clamp(12px,2vw,32px);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.eskala-terminal-band img{display:block;width:min(535px,100%);height:auto;max-height:none;object-fit:contain;object-position:left center;mix-blend-mode:screen}
+.eskala-terminal-band nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;max-width:100%;min-width:0}
+.eskala-terminal-band nav button{font:700 12px system-ui;color:var(--ldh-ink);background:linear-gradient(180deg,#10243d,#091323);border:1px solid #315674;border-radius:9px;padding:10px 13px;cursor:pointer;min-height:44px}
+.eskala-terminal-band nav button:hover{background:#14344d;border-color:var(--ldh-accent)}
+.eskala-terminal-band .status{color:#8ee9fd;line-height:1.35;font:600 12px system-ui;margin-left:0;max-width:300px;overflow-wrap:anywhere}
+.eskala-terminal-band .status.error{color:#ffb0b0}
+
+.eskala-department-label{flex:1 1 290px;min-width:0;text-align:center;color:#edf6ff;display:grid;justify-items:center;align-content:center;gap:2px;font-family:'Segoe UI',system-ui,sans-serif}
+.eskala-department-label strong{font-size:clamp(14px,1.3vw,21px);font-weight:700;letter-spacing:.065em;line-height:1.2}
+.eskala-department-name{color:#61c9ef;font-size:clamp(11px,1vw,15px);font-weight:700;letter-spacing:.065em;line-height:1.2}
+.eskala-department-label small{color:#b4c6dc;font-size:clamp(9px,.75vw,12px);font-weight:600;letter-spacing:.075em;line-height:1.25}
+.eskala-department-label::after{content:'';display:block;width:66%;max-width:260px;height:1px;background:#38bdf8;margin-top:3px}
+@media(max-width:1000px){.eskala-department-label{flex:1 1 220px}.eskala-department-label strong{font-size:15px}.eskala-department-label small{font-size:10px;letter-spacing:.025em}}
+@media(max-width:720px){.eskala-department-label{order:3;flex-basis:100%;gap:2px;padding:3px 0}.eskala-department-label strong{font-size:13px}.eskala-department-label small{font-size:9px}.eskala-department-name{font-size:11px}.eskala-department-label::after{margin-top:1px}}
+
+.pill{background:var(--ldh-panel);color:var(--ldh-ink);border-color:#405773}
+.toolbar button,.toolbar input,.toolbar select,.assignment button,.assignment select,.assignment textarea{background:#162a43;color:var(--ldh-ink);border-color:#405773}
+.toolbar input,.toolbar select,.assignment select,.assignment textarea{background:var(--ldh-panel)}
+.toolbar input::placeholder,.assignment textarea::placeholder{color:#a5b9d1}
+.toolbar button[aria-pressed=true]{background:#12445a;border-color:var(--ldh-accent);color:#fff}
+.toolbar button:hover,.assignment button:hover{border-color:var(--ldh-accent)}
+.designrow,.worker,.job,.assignment,.assignment-worker{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:var(--ldh-border);box-shadow:0 5px 16px #0f172a16}
+.designrow.assigned{border-left-color:#45c998}
+.designrow.pending{border-left-color:#d3ad55}
+.thumb{background:linear-gradient(135deg,#263d59,#0b1629);color:var(--ldh-muted)}
+.designinfo{min-width:0;overflow-wrap:anywhere}
+.designrow .muted,.worker .muted,.assignment .muted,.job .muted{color:var(--ldh-muted)}
+.workerlist h2,main .empty{color:#334c65}
+.worker .empty,.assignment .empty,.job .empty{color:var(--ldh-muted)}
+.actions a{background:#0369a1;border-color:#0ea5e9;color:#fff}
+.actions button{background:#162a43;border-color:#405773;color:var(--ldh-ink)}
+.actions a:hover,.actions button:hover{filter:brightness(1.15)}
+.actions button.danger,.assignment .danger{background:#4f2230;border-color:#884151;color:#ffb1b8}
+.assignment .save{background:#205447;border-color:#47846e;color:#edf6ff}
+.dialoghead{background:var(--ldh-panel);border-color:#405773;color:var(--ldh-ink)}
+.dialoghead p{color:var(--ldh-muted)}
+.toolbar button:focus-visible,.toolbar input:focus-visible,.toolbar select:focus-visible,.actions a:focus-visible,.actions button:focus-visible,.eskala-terminal-band button:focus-visible,.assignment button:focus-visible,.assignment select:focus-visible,.assignment textarea:focus-visible{outline:2px solid var(--ldh-accent);outline-offset:2px}
+@media(max-width:720px){.eskala-terminal-band{gap:5px;padding:6px 9px}.eskala-terminal-band img{width:min(334px,100%)}.eskala-terminal-band nav{margin-left:0}.eskala-terminal-band nav button{padding:8px 10px}.eskala-terminal-band .status{max-width:100%;width:auto}}
+@media(max-width:480px){.toolbar input{min-width:0;flex-basis:100%}.toolbar select{max-width:100%}.rowactions{grid-template-columns:repeat(3,minmax(0,1fr))}.rowactions a,.rowactions button{min-width:0;white-space:normal;overflow-wrap:anywhere}}
+</style>
+
+<header class="eskala-terminal-band" aria-label="Cabecera corporativa Terminal Taller">
+ <img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77">
+ <div class="eskala-department-label"><strong>ENTORNO DE VISUALIZACIÓN 3D</strong><span class="eskala-department-name">TERMINAL TALLER</span><small>PARA USO DEL PERSONAL AUTORIZADO DEL TALLER</small></div>
+ <nav aria-label="Estado y gestión del Terminal Taller">
+  <button id="editAuth" type="button" style="display:none">Activar gestión</button>
+  <div class="status" id="status" role="status" aria-live="polite">Conectando con Taller…</div>
+ </nav>
 </header>
 <main>
  <div class="summary" id="summary"></div>
