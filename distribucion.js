@@ -390,11 +390,19 @@
  function savePendingWhatsApp(role,item){const all=pendingWhatsApp();if(item)all[role]=item;else delete all[role];localStorage.setItem(pendingWhatsAppKey,JSON.stringify(all));}
  function currentWhatsAppRole(){const path=location.pathname;if(/visor\.html$/i.test(path))return new URLSearchParams(location.search).get('acceso')==='director'?'direction':null;return /direccion\.html$/i.test(path)?(new URLSearchParams(location.search).get('preview')==='central'?null:'direction'):(/index\.html$|\/$/i.test(path)?'central':null);}
  // El mensaje se reconstruye también al recuperar un envío anterior.
+ // Utilizar el enlace universal oficial para elegir destinatario y texto.
+ function whatsappUrl(message){return 'https://wa.me/?text='+encodeURIComponent(message)}
+ function shareMessage(item){return 'ESKALA · '+(item.name||'Diseño 3D')+'\n'+item.url}
+ function copyPreparedMessage(message){
+   try{
+     if(navigator.clipboard?.writeText)return navigator.clipboard.writeText(message).then(()=>true).catch(()=>false);
+   }catch{}
+   return Promise.resolve(false);
+ }
  function confirmedShareTarget(item){
    const url=item.url,title=item.name||'Diseño 3D';
    if(item.channel==='email')return 'mailto:?subject='+encodeURIComponent('ESKALA Studio · '+title)+'&body='+encodeURIComponent('Te comparto «'+title+'» para verlo y medirlo en ESKALA Studio.\n\n'+url);
-   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-   return (mobile?'https://wa.me/?text=':'https://web.whatsapp.com/send?text=')+encodeURIComponent('ESKALA · '+title+'\n'+url);
+   return whatsappUrl(shareMessage(item));
  }
  let whatsappOverlay=null;
  function whatsappDialog(item,first=false){
@@ -411,7 +419,10 @@
      const cancel=document.createElement('button');cancel.textContent='Cancelar envío · Invalidar enlace';cancel.style.cssText='background:#253b55;color:white;padding:12px;border:1px solid #a86b73;border-radius:8px';
      const feedback=document.createElement('p');feedback.style.cssText='margin:0;color:#ffd18a;font-size:13px';feedback.hidden=true;
      function stage(initial){title.textContent=initial?'Antes de abrir '+channelName:'Envío pendiente de confirmar';note.textContent=initial?'Envía el mensaje por '+channelName+' y vuelve a ESKALA. Debes confirmar o cancelar el envío. El contador no comenzará hasta confirmar.':'¿Has enviado correctamente el mensaje por '+channelName+'? Confirma para activar el acceso e iniciar el contador, o cancela para invalidar el enlace.';open.textContent=initial?'Continuar a '+channelName:'Reabrir '+channelName;confirm.hidden=initial;confirm.style.display=initial?'none':'';}
-     stage(first);open.addEventListener('click',()=>stage(false));
+     stage(first);open.addEventListener('click',()=>{
+       stage(false);
+       if(!isEmail)copyPreparedMessage(shareMessage(item)).then(copied=>{if(copied&&overlay.isConnected){feedback.hidden=false;feedback.textContent='Mensaje preparado. Si WhatsApp no lo conserva al elegir el contacto, ya está en el portapapeles.'}});
+     });
      let busy=false;
      async function finish(sent){if(busy)return;busy=true;confirm.disabled=cancel.disabled=true;feedback.hidden=false;feedback.textContent='Guardando…';
        try{if(role==='central')await centralLogin();await permission(sent?'/shares/confirm':'/shares/revoke',{id:accessId},role);try{savePendingWhatsApp(role,null)}catch{}overlay.remove();whatsappOverlay=null;window.dispatchEvent(new CustomEvent('eskala-third-party-confirmed',{detail:{designId:id}}));resolve(sent?url:null)}
@@ -470,5 +481,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:194,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:195,whatsappUrl,copyPreparedMessage,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
