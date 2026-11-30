@@ -11,6 +11,11 @@
    appId:'1:888590823508:web:6dfd420a3e7ac17d647dc1'
  };
  const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+ // Los enlaces de entrega internos no tienen temporizador y se invalidan al
+ // cambiar la clave principal o dar de baja al operario.
+ function workerHashMatches(w,h){
+   return !!w?.active&&(w.hash===h||(Array.isArray(w.deliveryAccesses)&&w.deliveryAccesses.some(a=>a.primaryHash===w.hash&&a.hash===h)));
+ }
  const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
  async function read(file){const r=await fetch(raw+file+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('No se pudo cargar '+file);return r.json()}
  let cloudPromise=null;
@@ -94,7 +99,7 @@
  async function worker(key){
    if(!/^[a-f0-9]{48}$/.test(key||''))throw Error('Enlace de operario no válido');
    const [d,h,c]=await Promise.all([data(),hash(key),read('catalogo.json')]);
-   const w=d.workers.find(x=>x.hash===h&&x.active);if(!w)throw Error('Acceso de operario retirado');
+   const w=d.workers.find(x=>workerHashMatches(x,h));if(!w)throw Error('Acceso de operario retirado');
    const jobs=d.jobs.filter(j=>j.worker===w.id).map(j=>({...j,model:c.modelos.find(m=>m.id===j.design)})).filter(j=>j.model);
    return {w,jobs};
  }
@@ -118,6 +123,60 @@
  function viewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','taller');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  function tabletViewer(key,id){const u=new URL('visor-taller.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('acceso','tablet');u.searchParams.set('v','148');u.searchParams.set('diseno',id);u.hash=key;return u.href}
  const centralViewer=tabletViewer;
+ // No se guardan claves de operario en claro en Firestore.
+ // Reutilizar la clave original local; en Terminal emitir una clave derivada
+ // de su autorización vigente, con hash asociado al operario.
+ async function prepareWorkerShare(workerId,designId='',terminalKey=''){
+   const d=await data(),w=d.workers.find(x=>x.id===workerId&&x.active);
+   if(!w)throw Error('Operario no disponible');
+   const assigned=x=>!designId||(x.jobs||[]).some(j=>j.worker===workerId&&j.design===designId);
+   if(!assigned(d))throw Error('Primero adjudica este trabajo al operario.');
+   const get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
+   let key=get('eskala-taller-key:'+workerId);
+   if(!/^[a-f0-9]{48}$/.test(key)||await hash(key)!==w.hash){
+     key='';
+     const candidates=[terminalKey,get('eskala-tablet-taller-key'),get('eskala-taller-tablet-key'),get('eskala-central-taller-key')];
+     let authorized='',terminalHash='';
+     for(const candidate of new Set(candidates)){
+       if(!/^[a-f0-9]{48}$/.test(candidate||''))continue;
+       const h=await hash(candidate);
+       if(d.tablet?.active&&d.tablet.hash===h){authorized=candidate;terminalHash=h;break}
+     }
+     if(!authorized)throw Error('No hay clave del operario ni autorización del Terminal en este navegador. Abre el Terminal con su enlace vigente o recupera el acceso original desde Central.');
+     const primaryHash=w.hash;
+     key=(await hash('eskala-worker-delivery-v1:'+authorized+':'+workerId+':'+primaryHash)).slice(0,48);
+     const deliveryHash=await hash(key);
+     await change('',x=>{
+       if(!x.tablet?.active||x.tablet.hash!==terminalHash)throw Error('Acceso del Terminal retirado');
+       const row=x.workers.find(y=>y.id===workerId&&y.active);
+       if(!row||row.hash!==primaryHash||!assigned(x))throw Error('El operario o la adjudicación han cambiado.');
+       const old=(Array.isArray(row.deliveryAccesses)?row.deliveryAccesses:[]).filter(a=>a.primaryHash===primaryHash);
+       if(!old.some(a=>a.hash===deliveryHash))old.push({hash:deliveryHash,primaryHash});
+       row.deliveryAccesses=old;
+     });
+   }
+   return {url:designId?viewer(key,designId):link(key),recipient:w.label,designId};
+ }
+ function workerShareTargets(item,name=''){
+   const subject='ESKALA Taller · '+(name||'Mis trabajos');
+   const message=subject+'\n'+item.url;
+   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+   return {whatsapp:(mobile?'https://wa.me/?text=':'https://web.whatsapp.com/send?text=')+encodeURIComponent(message),email:'mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Acceso interno de taller · Sin caducidad\n\n'+message)};
+ }
+ async function shareWorker(workerId,designId='',name='',terminalKey=''){
+   const item=await prepareWorkerShare(workerId,designId,terminalKey),targets=workerShareTargets(item,name);
+   const d=document.createElement('dialog');d.style.cssText='max-width:min(440px,90vw);border:1px solid #38bdf8;border-radius:12px;padding:20px;background:#0e1b31;color:#edf6ff;font:15px system-ui;box-sizing:border-box';
+   const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
+   const title=el('h3','Enviar a operario · '+item.recipient),note=el('p',(name?name+' · ':'')+'Acceso interno sin caducidad. Solo trabajos adjudicados. No se crea un acceso de terceros.');
+   const actions=el('div','');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+   for(const [label,url] of [['WhatsApp',targets.whatsapp],['Correo',targets.email]]){
+     const a=el('a',label);a.href=url;if(label==='WhatsApp'){a.target='_blank';a.rel='noopener noreferrer'}a.style.cssText='padding:10px 14px;background:#16445a;border:1px solid #38bdf8;border-radius:8px;color:white;text-decoration:none';actions.append(a)
+   }
+   const copy=el('button','Copiar enlace');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(item.url);copy.textContent='Enlace copiado'}catch{prompt('Enlace interno',item.url)}};
+   const close=el('button','Cerrar');close.type='button';close.onclick=()=>d.close();
+   actions.append(copy,close);d.append(title,note,actions);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+ }
+
  async function tabletAction(key,payload){
    const h=await hash(key||''),d=await data();
    if(!d.tablet?.active||d.tablet.hash!==h)throw Error('Acceso de Terminal Taller retirado');
@@ -153,5 +212,5 @@
    });
  }
  async function tabletApiBase(){return 'firestore://gestion-taller-v2/taller_data/eskala'}
- window.EskalaTaller={data,worker,tablet,central,adminTablet,adminWorker,link,tabletLink,centralLink,viewer,tabletViewer,centralViewer,change,subscribe,tabletAction,tabletApiBase,hash,secret,phases};
+ window.EskalaTaller={data,worker,tablet,central,prepareWorkerShare,shareWorker,adminTablet,adminWorker,link,tabletLink,centralLink,viewer,tabletViewer,centralViewer,change,subscribe,tabletAction,tabletApiBase,hash,secret,phases};
 })();
