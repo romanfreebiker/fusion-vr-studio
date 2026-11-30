@@ -1,4 +1,4 @@
-// ESKALA — motor único de medición v190 · mango flexómetro
+// ESKALA — motor único de medición v191 · flexómetro en vista superior real
 export function createMeasurement(ctx){
 const {THREE,renderer,scene,controls,presentation,setPresentationMode,standardView,worldPerPixel,zoomAt}=ctx;
 let technicalMode=false,technicalOriginals=[],technicalEdges=[],technicalMaterial=null,technicalLineMaterial=null,dimensionLayer=null,dimensions=[],previousMeasureBackground=null;
@@ -33,9 +33,9 @@ function createTapeHandle(){
  const handle=document.createElement('div');
  handle.setAttribute('aria-label','Flexómetro: arrastra para mover la mira; toca para fijar');
  handle.title='Arrastrar la mira · Tocar para fijar';
- handle.style.cssText='position:absolute;left:19px;top:19px;width:112px;height:44px;transform:rotate(45deg);transform-origin:0 50%;margin-top:-22px;pointer-events:auto;touch-action:none;cursor:grab;display:block;-webkit-user-select:none;user-select:none;';
+ handle.style.cssText='position:absolute;left:19px;top:19px;width:120px;height:44px;transform:rotate(45deg);transform-origin:0 50%;margin-top:-22px;pointer-events:auto;touch-action:none;cursor:grab;display:block;-webkit-user-select:none;user-select:none;';
  const tape=document.createElementNS('http://www.w3.org/2000/svg','svg');
- tape.setAttribute('viewBox','0 0 112 44');
+ tape.setAttribute('viewBox','0 0 120 44');
  tape.setAttribute('aria-hidden','true');
  tape.style.cssText='width:100%;height:100%;display:block;overflow:visible;pointer-events:none;filter:drop-shadow(0 1px 2px #14203477)';
  const ticks=Array.from({length:51},(_,i)=>{
@@ -45,22 +45,29 @@ function createTapeHandle(){
  const numbers=Array.from({length:5},(_,i)=>'<text x="'+(6+(i+1)*12.9).toFixed(2)+'" y="28.4" text-anchor="middle" fill="#243342" font-family="system-ui,sans-serif" font-weight="700" font-size="5.8">'+(i+1)+'</text>').join('');
  tape.innerHTML=`
  <defs>
-  <linearGradient id="eskalaTapeBlade190" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fbff"/><stop offset=".58" stop-color="#f1f3f5"/><stop offset="1" stop-color="#c5cfd7"/></linearGradient>
-  <linearGradient id="eskalaTapeCase190" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#438fc8"/><stop offset=".42" stop-color="#17659e"/><stop offset="1" stop-color="#103b62"/></linearGradient>
-  <linearGradient id="eskalaTapeButton190" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55d5f4"/><stop offset="1" stop-color="#0782b9"/></linearGradient>
+  <linearGradient id="eskalaTapeBlade191" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fbff"/><stop offset=".58" stop-color="#f1f3f5"/><stop offset="1" stop-color="#c5cfd7"/></linearGradient>
+  <linearGradient id="eskalaTapeCase191" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#438fc8"/><stop offset=".42" stop-color="#17659e"/><stop offset="1" stop-color="#103b62"/></linearGradient>
+  <linearGradient id="eskalaTapeButton191" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55d5f4"/><stop offset="1" stop-color="#0782b9"/></linearGradient>
  </defs>
- <rect x="3" y="15" width="73" height="15" rx="1.5" fill="url(#eskalaTapeBlade190)" stroke="#718494" stroke-width=".8"/>
+ <rect x="3" y="15" width="73" height="15" rx="1.5" fill="url(#eskalaTapeBlade191)" stroke="#718494" stroke-width=".8"/>
  ${ticks}${numbers}
  <path d="M2 14.4H5.4V30.8H1.5V27.5H3V17H1.5V14.4Z" fill="#8a9ba8" stroke="#435565" stroke-width=".7"/>
  <circle cx="4.3" cy="22.5" r="1.05" fill="#495b68"/>
  <text x="72" y="28.4" text-anchor="middle" fill="#0078b8" font-family="system-ui,sans-serif" font-size="4.5" font-weight="700">cm</text>
- <path d="M73 13Q75 5 84 4L95 4Q109 5 111 19L111 29Q109 40 97 41H84Q73 39 71 29V19Z" fill="url(#eskalaTapeCase190)" stroke="#d3edff" stroke-width="1.15"/>
- <path d="M73 15H77Q74 22 77 30H73" fill="#0b456a" stroke="#0a3456" stroke-width=".7"/>
- <rect x="82" y="2.8" width="16" height="5.8" rx="2.6" fill="url(#eskalaTapeButton190)" stroke="#22648e" stroke-width=".65"/>
- <path d="M85 4.4V7M88 4.4V7M91 4.4V7M94 4.4V7" stroke="#a8e7ff" stroke-width=".65"/>
- <ellipse cx="92" cy="23" rx="14.1" ry="13.8" fill="#104c7c" stroke="#53cfff" stroke-width="1"/>
- <ellipse cx="92" cy="23" rx="12.2" ry="11.9" fill="#1b6091" stroke="#0d3d60" stroke-width=".5"/>
- <g fill="none" stroke="#e8f7ff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="91.7" cy="20.5" rx="6.3" ry="2.3"/><path d="M85.4 20.5V25.3Q91.7 29 98 25.3V20.5M88.4 24.7V26.5M91.5 25.4V27M94.6 24.7V26.5"/></g>
+
+ <!-- Vista cenital: superficie estrecha, junta longitudinal, freno y estrias. Sin cara circular lateral. -->
+ <path d="M76 14Q77 12 82 11L93 9Q105 7.8 113.5 10.1Q119 12 119 18L119 27Q119 33.5 113 35.1Q105 37.2 93 35.5L82 33.8Q77 32.8 76 30.5Z" fill="#103b62" stroke="#d3edff" stroke-width=".9"/>
+ <path d="M77 14.5Q79 12.5 84 11.6L94 10Q105 9 113 11Q117.5 12.8 117.5 18V27Q117.5 32 113 34Q105 36 94 34.6L84 33Q79 32.1 77 30Z" fill="url(#eskalaTapeCase191)" stroke="#397daf" stroke-width=".55"/>
+ <path d="M78 14.9L82.1 13.8V31.2L78 30.2Z" fill="#0b456a" stroke="#082b49" stroke-width=".6"/>
+ <path d="M76 15.3V29.7" fill="none" stroke="#9ac8de" stroke-width="1.15"/>
+ <path d="M82 12.8Q94 10 106 11.6Q112 12 115 14.3" fill="none" stroke="#8ac4ed" stroke-opacity=".65" stroke-width=".65"/>
+ <path d="M91.5 22.5H116.5" stroke="#0a3456" stroke-width=".8" fill="none"/>
+ <path d="M92 23.2H116" stroke="#65a8d1" stroke-opacity=".55" stroke-width=".4" fill="none"/>
+ <rect x="81.2" y="15" width="12.4" height="15" rx="2.1" fill="#0c3659" stroke="#0a2b47" stroke-width=".8"/>
+ <rect x="82.7" y="16.4" width="9.3" height="12.1" rx="1.5" fill="url(#eskalaTapeButton191)" stroke="#80d8f6" stroke-width=".55"/>
+ <path d="M84.1 18.3V26.5M86.2 18.3V26.5M88.3 18.3V26.5M90.4 18.3V26.5" fill="none" stroke="#14638f" stroke-width=".7" stroke-linecap="round"/>
+ <path d="M97.3 12.6Q96 17 96.6 21.3M96.6 23.6Q96 28 97.3 32.3M101.2 12.2Q99.9 17 100.5 21.3M100.5 23.6Q99.9 28 101.2 32.8M105.1 12.3Q103.9 17 104.5 21.3M104.5 23.6Q103.9 28 105.1 32.7M109 13Q107.8 17.4 108.4 21.3M108.4 23.6Q107.8 27.8 109 32M112.7 14.5Q111.5 18 112 21.3M112 23.6Q111.5 27 112.7 30.7" stroke="#0b406c" stroke-width="1.25" fill="none" stroke-linecap="round"/>
+ <path d="M98.2 12.6Q97 17 97.5 21M97.5 24Q97 28 98.2 32.3M102.1 12.2Q100.9 17 101.4 21M101.4 24Q100.9 28 102.1 32.8M106 12.4Q104.8 17 105.4 21M105.4 24Q104.8 28 106 32.6M109.9 13Q108.8 17.4 109.3 21M109.3 24Q108.8 27.8 109.9 31.9M113.6 14.7Q112.5 18 112.9 21M112.9 24Q112.5 27 113.6 30.5" stroke="#70b7e5" stroke-opacity=".65" stroke-width=".45" fill="none" stroke-linecap="round"/>
  `;
  handle.append(tape);return handle;
 }
