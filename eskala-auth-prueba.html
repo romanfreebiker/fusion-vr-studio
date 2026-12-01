@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hKCCelT8h6whl81aTiUJlflIWR6smGTQd+PuXQ+B+Ms='; style-src 'unsafe-inline'; connect-src https://eskala-auth.roman62.workers.dev https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9CytZP6K4DweKfWeoqkRAgwh48jrO4AETund8eW89+k='; style-src 'unsafe-inline'; connect-src https://eskala-auth.roman62.workers.dev https://api.github.com https://eskala-permisos.taller-mantenimiento.workers.dev; base-uri 'none'; form-action 'none'">
 <title>ESKALA Central · Prueba de conexión</title>
 <style>
 :root{color-scheme:dark;font:16px/1.5 system-ui;background:#0f1726;color:#edf4ff}
@@ -51,10 +51,28 @@ async function verify(session,restored){
   if(!user.ok||(await user.json()).login!=='romanfreebiker'||!catalog.ok){
     throw Error('Falló la comprobación de la cuenta o del catálogo.');
   }
+  const permissions='https://eskala-permisos.taller-mantenimiento.workers.dev';
+  const permissionOptions={cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)};
+  const link=await fetch(permissions+'/login/github',{
+    ...permissionOptions,method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({token:session.token})
+  });
+  if(!link.ok)throw Error('GitHub y catálogo verificados. El servicio de permisos rechazó el acceso ('+link.status+').');
+  const {token}=await link.json();
+  if(!token)throw Error('El servicio de permisos no devolvió una sesión para Central.');
+  const permissionHeaders={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  const [role,direction,shared]=await Promise.all([
+    fetch(permissions+'/session',{...permissionOptions,headers:permissionHeaders}),
+    fetch(permissions+'/direction/devices',{...permissionOptions,headers:permissionHeaders}),
+    fetch(permissions+'/shares/list',{...permissionOptions,method:'POST',headers:permissionHeaders,body:'{}'})
+  ]);
+  if(!role.ok||(await role.json()).role!=='central'||!direction.ok||!shared.ok){
+    throw Error('Permisos pendientes de verificar. Sesión '+role.status+', Dirección '+direction.status+', terceros '+shared.status+'.');
+  }
   start.hidden=true;
   panel.hidden=true;
-  status.textContent=restored?'Sesión recuperada. Cuenta y catálogo verificados.':
-    'GitHub autorizado. Cuenta y catálogo verificados. Recarga para comprobar que recuerda la sesión.';
+  status.textContent=restored?'Sesión recuperada. Cuenta, catálogo y permisos de Central verificados.':
+    'GitHub autorizado. Cuenta, catálogo y permisos de Central verificados. Recarga para comprobar que recuerda la sesión.';
 }
 function fail(error){
   panel.hidden=true;
