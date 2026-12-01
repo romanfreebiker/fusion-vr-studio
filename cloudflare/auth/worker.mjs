@@ -42,7 +42,10 @@ async function githubForm(path, params) {
     signal: AbortSignal.timeout(8000),
     redirect: 'error',
   });
-  if (response.status >= 500 || response.status === 429) throw Error('GitHub no está disponible.');
+  if (response.status >= 500 || response.status === 429) {
+    console.warn('GitHub authorization upstream status', response.status);
+    throw Error('GitHub no está disponible.');
+  }
   return response.json();
 }
 
@@ -168,6 +171,7 @@ export default {
     const db = env.SESSIONS;
     const now = Math.floor(Date.now() / 1000);
     const handle = (request.headers.get('Cookie') || '').match(/(?:^|; *)__Host-eskala_central=([0-9a-f]{64})(?:;|$)/)?.[1];
+    let phase = 'session lookup';
     try {
       const id = handle && await hash(handle);
       if (path === '/logout') {
@@ -178,6 +182,7 @@ export default {
       if (path === '/start') {
         const { remember } = await request.json();
         if (typeof remember !== 'boolean') return reply({ error: 'Solicitud no válida.' }, 400);
+        phase = 'GitHub device code';
         const flow = await githubForm('device/code', { client_id: env.GITHUB_CLIENT_ID, scope: 'offline_access' });
         if (!flow.device_code || !flow.user_code || flow.verification_uri !== 'https://github.com/login/device' || !(flow.expires_in > 0)) {
           return reply({ error: 'GitHub no pudo generar un código de autorización.' }, 502);
@@ -185,6 +190,7 @@ export default {
         const newHandle = hex(crypto.getRandomValues(new Uint8Array(32)));
         const interval = Math.max(5, Number(flow.interval) || 0);
         const session = { deviceCode: flow.device_code, interval, remember };
+        phase = 'D1 device session';
         await db.batch([
           db.prepare('DELETE FROM sessions WHERE expires <= ? OR id = ?').bind(now, id || ''),
           db.prepare('INSERT INTO sessions (id, data, expires, next_poll) VALUES (?, ?, ?, ?)')
@@ -197,7 +203,8 @@ export default {
       const row = await db.prepare('SELECT data, expires, next_poll FROM sessions WHERE id = ? AND expires > ?').bind(id, now).first();
       if (!row) return unauthorized();
       return await exchange(db, env, handle, id, row, JSON.parse(row.data), now, path === '/poll');
-    } catch {
+    } catch (error) {
+      console.warn('ESKALA Central authorization error', phase, error?.name || 'Error');
       return reply({ error: 'No se pudo consultar la autorización. Inténtalo de nuevo.' }, 503);
     }
   },
