@@ -37,12 +37,12 @@ async function hash(value) {
 async function githubForm(path, params) {
   const response = await fetch('https://github.com/login/' + path, {
     method: 'POST',
-    headers: { Accept: 'application/json' },
-    body: new URLSearchParams(params),
+    headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params).toString(),
     signal: AbortSignal.timeout(8000),
-    redirect: 'error',
+    redirect: 'manual',
   });
-  if (response.status >= 500 || response.status === 429) {
+  if ((response.status >= 300 && response.status < 400) || response.status >= 500 || response.status === 429) {
     console.warn('GitHub authorization upstream status', response.status);
     throw Error('GitHub no está disponible.');
   }
@@ -58,7 +58,7 @@ async function githubApi(path, token) {
       'X-GitHub-Api-Version': '2022-11-28',
     },
     signal: AbortSignal.timeout(8000),
-    redirect: 'error',
+    redirect: 'manual',
   });
 }
 
@@ -204,7 +204,7 @@ export default {
       if (!row) return unauthorized();
       return await exchange(db, env, handle, id, row, JSON.parse(row.data), now, path === '/poll');
     } catch (error) {
-      console.warn('ESKALA Central authorization error', phase, error?.name || 'Error');
+      console.warn('ESKALA Central authorization error', phase, error?.name || 'Error', phase === 'GitHub device code' && error instanceof TypeError ? String(error.message).slice(0, 160) : '');
       return reply({ error: 'No se pudo consultar la autorización. Inténtalo de nuevo.' }, 503);
     }
   },
