@@ -14,7 +14,7 @@
  const fragment=new URLSearchParams(location.hash.slice(1)),incoming=fragment.get('direccion');
  if(incoming&&/^[a-f0-9]{64}$/.test(incoming)){put(directionKey,incoming);fragment.delete('direccion');history.replaceState(null,'',location.pathname+location.search+(fragment.size?'#'+fragment:''))}
  let linkedCentral=null,linkPending=null,linkFailure=null;
- function centralBearer(){const gh=adminToken?.()||storedAdminToken();return linkedCentral&&gh===linkedCentral.github&&Date.now()<linkedCentral.expiresAt?linkedCentral.token:get(centralKey)}
+ function centralBearer(){const gh=adminToken?.();return linkedCentral&&gh===linkedCentral.github&&Date.now()<linkedCentral.expiresAt?linkedCentral.token:get(centralKey)}
  async function permission(path,body,role){
    const token=role==='central'?centralBearer():role==='direction'?get(directionKey):'';
    const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
@@ -32,7 +32,7 @@
  }
  async function ensureCentral(interactive=false){
    if(centralBearer()){try{if((await permission('/session',undefined,'central')).role==='central')return}catch(e){if(e.status!==403)throw e;linkedCentral=null;put(centralKey,'')}}
-   const github=adminToken?.()||storedAdminToken();
+   const github=adminToken?.();
    if(github){
      if(!interactive&&linkFailure?.github===github&&Date.now()<linkFailure.until)throw linkFailure.error;
      if(!linkPending){linkPending=(async()=>{const health=await permission('/health');if(Number(health.version)<175)throw Error('El servidor de permisos necesita la actualización R175.');const result=await permission('/login/github',{token:github});if(!result.token||!Number.isFinite(result.expiresAt))throw Error('Sesión de Central no válida');linkedCentral={github,token:result.token,expiresAt:result.expiresAt};linkFailure=null;})().catch(error=>{linkFailure={github,error,until:Date.now()+120000};throw error}).finally(()=>{linkPending=null})}
@@ -67,7 +67,7 @@
    if(pending.has(pendingKey))return pending.get(pendingKey);
    const task=(async()=>{
      let data;
-     const token=adminToken?.()||storedAdminToken();
+     const token=adminToken?.();
      if(force||token){
        try{
          const headers=token?{...readHeaders,Authorization:'Bearer '+token}:readHeaders;
@@ -101,7 +101,7 @@
    const now=Date.now(),key='third:'+thirdPath,snapshot=snapshots.get(key);
    if(!force&&snapshot&&now-snapshot.at<5000)return snapshot.data;
    let data;
-   const token=adminToken?.()||storedAdminToken();
+   const token=adminToken?.();
    if(token){
      try{
        const result=await request(api+'/contents/'+thirdPath+'?ref='+branch+'&_='+now,{headers:{...readHeaders,Authorization:'Bearer '+token}});
@@ -151,18 +151,15 @@
    return catalog.modelos.find(model=>model.id===id)||null;
  }
  function shareVersion(model){return String(model&&(model.fecha||model.updated)||'')}
- function storedAdminToken(){
-   const key='fusion-vr-studio-auth-v1';
-   for(const storage of [sessionStorage,localStorage]){
-     try{
-       const entry=JSON.parse(storage.getItem(key)||'null');
-       if(entry&&typeof entry.token==='string'&&entry.token.length>=20&&Number(entry.expiresAt)>Date.now()&&entry.owner==='romanfreebiker'&&entry.repo==='fusion-vr-studio')return entry.token;
-     }catch{}
-   }
-   return '';
- }
  function configureAdmin(getToken){adminToken=getToken}
- function configureStoredAdmin(){adminToken=storedAdminToken;return !!storedAdminToken()}
+ function configureStoredAdmin(){
+   const auth=window.EskalaGitHub;
+   if(!auth)return;
+   adminToken=auth.token;
+   const refresh=()=>auth.restore().catch(()=>{});
+   refresh();
+   window.addEventListener('focus',refresh);
+ }
  function maskContact(value){
    const raw=String(value||'').trim().slice(0,120);
    if(!raw)return '';
@@ -481,5 +478,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:195,whatsappUrl,copyPreparedMessage,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:198,whatsappUrl,copyPreparedMessage,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
