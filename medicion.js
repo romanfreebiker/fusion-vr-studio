@@ -457,12 +457,13 @@ function mobileUpdate(force=false){
  if(!measureMode){if(mobileResult)mobileResult.hidden=true;hideLoupe();mobileStatus.textContent='Un dedo: girar · Dos dedos: desplazar y zoom';return}
  if(!ctx.touchGuide){if(mobileResult)mobileResult.hidden=true;hideLoupe();mobileStatus.textContent='Clic: fijar · Arrastrar: girar · Rueda: zoom';return}
  const c=mobileCenter(),now=performance.now();mobileCross.style.left=c.x+'px';mobileCross.style.top=c.y+'px';
- if(force||(mobileDirty&&now-mobileLastAim>65)||now-mobileLastAim>400){mobileLastAim=now;mobileDirty=false;mobileAim=measureTarget(c.x,c.y,'touch');previewMeasure(mobileAim,c.x,c.y)}
+ if(!(touchNavigation.size&&(touchMulti||touchMeasure?.drag))&&(force||(mobileDirty&&now-mobileLastAim>65)||now-mobileLastAim>400)){mobileLastAim=now;mobileDirty=false;mobileAim=measureTarget(c.x,c.y,'touch');previewMeasure(mobileAim,c.x,c.y)}
  // Al acercarse ambas reticulas, conservar solo el anillo verde; el mango sigue activo.
  if(mobileAimReticle){const snap=displayedSnap?.target;mobileAimReticle.style.visibility=snap&&Math.hypot(snap.x-c.x,snap.y-c.y)<=24?'hidden':'visible';}
  mobileStatus.textContent=(measurePoints.length===1?'Segundo punto':'Primer punto')+' · '+(mobileAim?.p?(mobileAim.alignment?mobileAim.alignment+' ✓'+(mobileAim.projected?' (proyección)':'')+' · ':'')+'Toca para fijar · Doble toque: reiniciar':'Sin enganche · Busca una arista o un punto');
  if(mobileResult){const done=dimensions.at(-1),pending=measurePoints.length===1&&mobileAim?.p&&mobileAim.p.distanceToSquared(measurePoints[0])>1e-12;const result=done?'Medida: '+done.label.textContent:pending?'Provisional: '+Math.round(measurePoints[0].distanceTo(mobileAim.p)*1000).toLocaleString('es-ES')+' mm':'';if(mobileResult.textContent!==result)mobileResult.textContent=result;mobileResult.hidden=!result;if(done)mobileStatus.textContent='Medida fijada · Toca para empezar otra';}
  // Reuse the magnifier after the WebGL frame, with a fixed aim rather than a finger.
+ if(touchNavigation.size&& (touchMulti||touchMeasure?.drag)){hideLoupe();return;}
  if(mobileLoupeOn){if(force||now-mobileLastFrame>100){mobileLastFrame=now;const saved=touchMeasure;touchMeasure={aim:true,x:c.x,y:c.y,target:mobileAim};renderLoupe();touchMeasure=saved;}if(touchLoupe)positionMobileLoupe()}else hideLoupe();
 }
 function touchMeasureDown(e){
@@ -519,10 +520,10 @@ function rotateDesktop(dx,dy,pivot){
  const phi=dy*2*Math.PI/Math.max(1,innerHeight)*sensitivity;
  const direction=ctx.camera.getWorldDirection(new THREE.Vector3());
  const polar=Math.acos(THREE.MathUtils.clamp(-direction.y,-1,1));
- const pitch=THREE.MathUtils.clamp(phi,.005-polar,Math.PI-.005-polar);
+ const pitch=THREE.MathUtils.clamp(-phi,.000001-polar,Math.PI-.000001-polar);
  const yawQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),theta);
  const right=new THREE.Vector3().setFromMatrixColumn(ctx.camera.matrixWorld,0).normalize().applyQuaternion(yawQ);
- const pitchQ=new THREE.Quaternion().setFromAxisAngle(right,-pitch);
+ const pitchQ=new THREE.Quaternion().setFromAxisAngle(right,pitch);
  const q=pitchQ.multiply(yawQ);
  ctx.camera.position.copy(p).add(offset.applyQuaternion(q));
  controls.target.copy(p).add(viewOffset.applyQuaternion(q));
