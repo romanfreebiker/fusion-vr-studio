@@ -4836,7 +4836,7 @@ function render(){
         await refreshTabletState();
       }catch(e){toast(e.message,true);await refreshTabletState()}
     };
-    const assign=textNode('button','Adjudicar a operario','button secondary small');assign.onclick=()=>workshopDialog(m);workshopGroup.append(assign);const deliver=textNode('button','Enviar a operario · sin caducidad','button secondary small');deliver.type='button';deliver.onclick=()=>workshopDialog(m);deliver.title='Adjudica el trabajo si todavía no lo está y pulsa Enviar a operario';workshopGroup.append(deliver);
+    const assign=textNode('button','Adjudicar a operario','button secondary small');assign.onclick=()=>workshopDialog(m);workshopGroup.append(assign);
     refreshTabletState();
     tile.addEventListener('eskala-workshop-refresh',refreshTabletState);
     tile.addEventListener('eskala-distribution-refresh',()=>{void updateThirdPartyAccesses();void updateDistribution();void refreshTabletState()});
