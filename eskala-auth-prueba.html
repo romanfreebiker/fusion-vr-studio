@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hKCCelT8h6whl81aTiUJlflIWR6smGTQd+PuXQ+B+Ms='; style-src 'unsafe-inline'; connect-src https://eskala-auth.roman62.workers.dev https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>ESKALA Central · Prueba de conexión</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#0f1726;color:#edf4ff}
+main{max-width:560px;margin:12vh auto;padding:24px}
+button,a{display:inline-block;font:inherit;color:#edf4ff;background:#183c6a;border:1px solid #5277ad;border-radius:8px;padding:8px 14px;text-decoration:none}
+button:disabled{opacity:.55}[hidden]{display:none}code{font-size:1.6rem;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<main>
+<h1>Prueba de conexión a GitHub</h1>
+<p id="status" role="status">Comprobando la sesión…</p>
+<button type="button" id="start" disabled>Solicitar código</button>
+<section id="device" hidden>
+<p>Código de autorización <strong><code id="code"></code></strong></p>
+<a href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">Abrir GitHub</a>
+</section>
+<button type="button" id="clear" hidden>Cerrar sesión de prueba</button>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const status=byId('status'), start=byId('start'), panel=byId('device'), clear=byId('clear');
+const github='https://api.github.com';
+let pollTimer;
+async function auth(path,body={}){
+  const res=await fetch('https://eskala-auth.roman62.workers.dev'+path,{
+    method:'POST',credentials:'include',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+    signal:AbortSignal.timeout(20000)
+  });
+  const result=await res.json();
+  if(res.status===401)return {status:'disconnected'};
+  if(!res.ok)throw Error(result.error||'Falló la comunicación con Cloudflare.');
+  return result;
+}
+async function verify(session,restored){
+  clear.hidden=false;
+  const headers={Authorization:'Bearer '+session.token,Accept:'application/vnd.github+json'};
+  const [user,catalog]=await Promise.all([
+    fetch(github+'/user',{headers,cache:'no-store'}),
+    fetch(github+'/repos/romanfreebiker/fusion-vr-studio/contents/catalogo.json',{headers,cache:'no-store'})
+  ]);
+  if(!user.ok||(await user.json()).login!=='romanfreebiker'||!catalog.ok){
+    throw Error('Falló la comprobación de la cuenta o del catálogo.');
+  }
+  start.hidden=true;
+  panel.hidden=true;
+  status.textContent=restored?'Sesión recuperada. Cuenta y catálogo verificados.':
+    'GitHub autorizado. Cuenta y catálogo verificados. Recarga para comprobar que recuerda la sesión.';
+}
+function fail(error){
+  panel.hidden=true;
+  start.disabled=false;
+  status.textContent=error.message||'No se completó la comprobación.';
+}
+function poll(delay,until){
+  pollTimer=setTimeout(async()=>{
+    try{
+      if(Date.now()>=until)throw Error('El código caducó. Solicita otro.');
+      const result=await auth('/poll');
+      if(result.status==='pending'){poll(result.retryAfter||delay,until);return;}
+      if(result.status!=='connected')throw Error('No se completó la autorización. Solicita otro código.');
+      await verify(result,false);
+    }catch(error){fail(error);}
+  },delay*1000);
+}
+start.addEventListener('click',async()=>{
+  start.disabled=true;
+  status.textContent='Solicitando código a GitHub…';
+  try{
+    const flow=await auth('/start',{remember:true});
+    byId('code').textContent=flow.code;
+    panel.hidden=false;
+    status.textContent='Abre GitHub, introduce el código y autoriza ESKALA Central como romanfreebiker.';
+    poll(flow.retryAfter,flow.expiresAt);
+  }catch(error){fail(error);}
+});
+clear.addEventListener('click',async()=>{
+  clearTimeout(pollTimer);
+  try{await auth('/logout');location.reload();}catch(error){fail(error);}
+});
+(async()=>{
+  try{
+    const session=await auth('/session');
+    if(session.status==='connected')await verify(session,true);
+    else {start.disabled=false;status.textContent='Usa la cuenta romanfreebiker en GitHub.';}
+  }catch(error){fail(error);}
+})();
+</script>
+</body>
+</html>
