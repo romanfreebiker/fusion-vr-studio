@@ -4078,7 +4078,7 @@ body{color:#172b43}.main>.top .kicker,.main>.top .muted,.main .toolbar .muted,#s
     <img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77" />
   </div>
   <nav class="eskala-corpnav" aria-label="Módulos de ESKALA Studio">
-    <a id="backGestionTaller" href="https://tallermantenimiento.github.io/GESTION-TALLER-V2/" target="_top" class="eskala-back-menu" hidden>← Volver al menú LDH</a>
+
     <button type="button" data-view="biblioteca" class="active"><span aria-hidden="true">▦</span> Biblioteca</button><button class="button small" id="addDesignHeader" type="button" data-goto="subir">＋ Añadir diseño</button>
     <button type="button" data-view="taller"><span aria-hidden="true">▤</span> Taller</button>
     <button type="button" data-view="materiales"><span aria-hidden="true">◈</span> Materiales</button>
@@ -5083,13 +5083,6 @@ window.addEventListener('online',restoreGitHub);
 window.addEventListener('focus',()=>{if(devicePanel.hidden)restoreGitHub()});
 })();
 </script>
-<script>
-(()=>{try{
- const p=new URLSearchParams(location.search);
- if(p.get('from')!=='gestion-taller')return;
- const b=document.getElementById('backGestionTaller');
- if(b)b.hidden=false;
-}catch{}})();
-</script>
+
 </body>
 </html>
