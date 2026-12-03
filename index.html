@@ -4128,10 +4128,10 @@ body{color:#172b43}.main>.top .kicker,.main>.top .muted,.main .toolbar .muted,#s
     <section id="view-configuracion" class="hidden">
       <div class="panel">
         <h2>Conectar con GitHub</h2>
-        <p>Conecta la cuenta romanfreebiker para subir diseños. La biblioteca se puede consultar sin iniciar sesión.</p>
+        <p>Autoriza una vez la cuenta romanfreebiker para gestionar diseños. ESKALA recupera la conexión guardada y renueva las credenciales automáticamente. La biblioteca se puede consultar sin iniciar sesión.</p>
         <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 10px;color:#dbe5f4;cursor:pointer">
-          <input id="rememberGitHub" type="checkbox" style="width:18px;height:18px;accent-color:#2784d0;flex:none;margin-top:3px">
-          <span><strong>Recordar conexión en este ordenador</strong><small style="display:block;color:#9fb0c6;font-size:12px;line-height:1.5">Solo en un equipo privado o de confianza: mantiene la conexión hasta 90 días. Si no lo marcas, la conexión dura la sesión del navegador, con un máximo de 12 horas.</small></span>
+          <input id="rememberGitHub" type="checkbox" checked style="width:18px;height:18px;accent-color:#2784d0;flex:none;margin-top:3px">
+          <span><strong>Recordar conexión en este ordenador</strong><small style="display:block;color:#9fb0c6;font-size:12px;line-height:1.5">Activado por defecto para tu equipo de confianza. Mantiene la conexión hasta 90 días, con renovación automática del token de GitHub. Desmárcalo en equipos compartidos: sesión de navegador de hasta 12 horas.</small></span>
         </label>
         <button class="button" id="connectGitHub" type="button">Conectar con GitHub</button>
         <button class="button ghost" id="disconnectGitHub" type="button" hidden>Desconectar</button>
@@ -4238,20 +4238,22 @@ let flowRevision=0;
 let postAuthView='subir';
 let remembered=false;
 let githubVerification='disconnected';
+let restoreFailures=0;
+let restoreRunning=false;
 
 function updateAuthUI(){
   const active=!!state.token&&Date.now()<state.tokenExpiresAt;
   const p=$('githubStatus');
   p.dataset.state=active?'connected':githubVerification;
   p.textContent=active?'✓ GitHub conectado · '+state.owner:
-    githubVerification==='checking'?'◌ GitHub: comprobando':'✕ GitHub desconectado · Conectar';
+    githubVerification==='checking'?'◌ GitHub: recuperando conexión':githubVerification==='retrying'?'◌ GitHub: reconexión automática':'✕ GitHub desconectado · Conectar';
   p.title='Abrir configuración de GitHub';
   connectButton.hidden=active;
   disconnectButton.hidden=!active;
   rememberInput.disabled=active||connectButton.disabled;
   $('savedConnectionStatus').textContent=active
     ? (remembered?'Conexión recordada en este navegador.':'Conexión activa en esta sesión del navegador.')
-    : 'Biblioteca accesible sin iniciar sesión. Conecta GitHub para gestionar los diseños.';
+    : githubVerification==='retrying'?'Recuperando la conexión guardada; no necesitas autorizar de nuevo mientras se comprueba.':'Biblioteca accesible sin iniciar sesión. Conecta GitHub para gestionar los diseños.';
 }
 
 function sessionChanged(session){
@@ -4275,19 +4277,24 @@ function sessionChanged(session){
 githubSession.onSession(sessionChanged);
 
 async function restoreGitHub(){
-  if(!state.token){
+  if(restoreRunning||!devicePanel.hidden||connectButton.disabled)return;
+  restoreRunning=true;
+  clearTimeout(sessionExpiry);
+  if(!state.token||state.tokenExpiresAt<=Date.now()){
     githubVerification='checking';
     updateAuthUI();
   }
   try{
     const result=await githubSession.restore();
-    if(result.status==='pending') sessionExpiry=setTimeout(restoreGitHub,(result.retryAfter||2)*1000);
+    restoreFailures=0;
+    if(result.status==='pending')sessionExpiry=setTimeout(restoreGitHub,Math.max(1,Number(result.retryAfter)||2)*1000);
   }catch{
-    githubVerification='disconnected';
-    if(state.tokenExpiresAt<=Date.now())sessionChanged(null);
+    // A temporary network/server error is not an explicit logout or revocation.
+    restoreFailures=Math.min(restoreFailures+1,6);
+    githubVerification='retrying';
     updateAuthUI();
-    if(state.token)sessionExpiry=setTimeout(restoreGitHub,5000);
-  }
+    sessionExpiry=setTimeout(restoreGitHub,Math.min(60000,2000*2**(restoreFailures-1)));
+  }finally{restoreRunning=false;}
 }
 
 function resetDeviceFlow(){
@@ -5081,6 +5088,7 @@ if(state.owner&&state.repo){$('repoLabel').textContent=state.owner+'/'+state.rep
 restoreGitHub();
 window.addEventListener('online',restoreGitHub);
 window.addEventListener('focus',()=>{if(devicePanel.hidden)restoreGitHub()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&devicePanel.hidden)restoreGitHub()});
 })();
 </script>
 
