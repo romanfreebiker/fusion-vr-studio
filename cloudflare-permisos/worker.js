@@ -17,6 +17,10 @@ const schema=[
 const shortToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pages=origin+'/fusion-vr-studio/';
+// Versioned preview URL prevents reuse of the previous corporate card.
+const cardPath='/card-wa-v3.jpg';
+const cardSource=raw+'social/acceso-eskala-wa-v2.jpg?rev=c46bc01534c8';
+const cardPublic='https://eskala-permisos.taller-mantenimiento.workers.dev'+cardPath;
 const iso=n=>new Date(n).toISOString();
 const view=r=>({id:r.id,designId:r.designId,origin:r.origin,recipient:r.recipient,channel:r.channel,createdAt:iso(r.createdAt),expiresAt:iso(r.expiresAt),status:r.revokedAt?'revoked':'active',effectiveStatus:r.revokedAt?'revoked':r.expiresAt<=Date.now()?'expired':'active'});
 async function jsonFile(name){const r=await fetch(raw+name+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('catalog unavailable');return r.json()}
@@ -43,17 +47,19 @@ export default {async fetch(request,env){
  }
  const publicToken=/^\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path);
  if((method==='GET'||method==='HEAD')&&publicToken){
-   const image=esc(pages+'social/acceso-eskala-wa-v2.jpg');
+   const image=esc(cardPublic);
    const dest=esc(url.origin+'/open'+path);
    const canonical=esc(url.origin+path);
    const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta property="og:title" content="ESKALA · Visor 3D"><meta property="og:description" content="Acceso temporal al diseño interactivo"><meta property="og:url" content="'+canonical+'"><meta property="og:image" content="'+image+'"><meta property="og:image:secure_url" content="'+image+'"><meta property="og:image:alt" content="ESKALA · Acceso temporal a visor 3D"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="960"><meta property="og:image:height" content="540"><meta property="og:type" content="website"><meta property="og:site_name" content="ESKALA"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="ESKALA · Visor 3D"><meta name="twitter:description" content="Acceso temporal al diseño interactivo"><meta name="twitter:image" content="'+image+'"><title>ESKALA · Visor 3D</title></head><body style="background:#151e26;color:white;font:16px system-ui;text-align:center;padding:30px"><a id="open" style="color:#8ee9fd" href="'+dest+'">Abrir visor ESKALA</a><script>location.replace(document.getElementById("open").href)</script></body></html>';
    return new Response(method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
  }
- if((method==='GET'||method==='HEAD')&&path==='/card-wa-v2.jpg'){
+ if((method==='GET'||method==='HEAD')&&(path===cardPath||path==='/card-wa-v2.jpg')){
    try{
-     const img=await fetch(raw+'social/acceso-eskala-wa-v2.jpg',{method,cf:{cacheTtl:3600,cacheEverything:true}});
+     const img=await fetch(cardSource,{method,cf:{cacheTtl:300,cacheEverything:true}});
      if(!img.ok)return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});
-     return new Response(method==='HEAD'?null:img.body,{headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
+     const imageHeaders={'Content-Type':'image/jpeg','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'};
+     const length=img.headers.get('Content-Length');if(length)imageHeaders['Content-Length']=length;
+     return new Response(method==='HEAD'?null:img.body,{headers:imageHeaders});
    }catch{return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});}
  }
 
@@ -73,7 +79,7 @@ export default {async fetch(request,env){
  const validPath=typeof short==='string'&&/^s\/[a-z2-7]{8}\/$/.test(short);
  const target=new URL(validPath?short:'visor.html',pages);
  if(validPath)target.hash='share='+token;else{target.searchParams.set('modo','presentacion');target.searchParams.set('diseno',r.designId);target.searchParams.set('acceso','invitado');target.searchParams.set('share',token);}
- const image=new URL('social/acceso-eskala-wa-v2.jpg',pages).href;
+ const image=cardPublic;
  const title=esc('ESKALA · Visor 3D'),dest=esc(target.href);
  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta property="og:title" content="'+title+'"><meta property="og:description" content="Acceso temporal · '+esc(m.nombre||'Diseño interactivo')+'"><meta property="og:image" content="'+esc(image)+'"><meta property="og:image:secure_url" content="'+esc(image)+'"><meta property="og:url" content="'+esc(url.origin+path)+'"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="960"><meta property="og:image:height" content="540"><meta property="og:type" content="website"><meta property="og:site_name" content="ESKALA Studio"><meta name="twitter:card" content="summary_large_image"><title>'+title+' · ESKALA Studio</title></head><body style="background:#151e26;color:white;font:16px system-ui;text-align:center;padding:30px"><p>Abriendo ESKALA Studio…</p><a id="open" style="color:#8ee9fd" href="'+dest+'">Abrir diseño 3D</a><script>location.replace(document.getElementById("open").href)</script></body></html>';
  return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
