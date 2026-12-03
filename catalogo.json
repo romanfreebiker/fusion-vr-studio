@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-03T13:03:43.436Z",
+  "actualizado": "2026-12-03T13:04:24.167Z",
   "modelos": [
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
@@ -31,16 +31,6 @@
       "miniatura": "miniaturas/escalera-bascula-rectificacion-mx375i2g.jpg",
       "bytes": 771820,
       "fecha": "2026-11-30T11:40:44.057Z"
-    },
-    {
-      "id": "puerta-zona-generador-despiece-pletinas-mx2yaz0c",
-      "nombre": "puerta zona generador despiece pletinas",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/puerta-zona-generador-despiece-pletinas-mx2yaz0c.glb",
-      "miniatura": "miniaturas/puerta-zona-generador-despiece-pletinas-mx2yaz0c.jpg",
-      "bytes": 1001184,
-      "fecha": "2026-11-30T07:33:02.381Z"
     },
     {
       "id": "puerta-zona-generador-cerrada-mx2yam6j",
