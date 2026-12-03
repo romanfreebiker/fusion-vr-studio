@@ -1,21 +1,51 @@
 {
   "designs": {
-    "escalera-bascula-mwswzrjg": {
-      "path": "p/mwswzrjg/2cdee08e865a/",
-      "shortPath": "s/ftpobdug/",
-      "shortUrl": "https://is.gd/8P8rpX",
-      "updated": "2026-11-23T06:58:40.852Z"
+    "escalera-bascula-mwyk8cuf": {
+      "path": "p/mwyk8cuf/cd4c6d297c01/",
+      "shortPath": "s/zvgg2kl4/",
+      "shortUrl": "https://is.gd/SsEsxr",
+      "updated": "2026-11-27T05:48:03.124Z"
+    },
+    "escalera-bascula-rectificacion-mx375i2g": {
+      "path": "p/mx375i2g/139cb3312e8e/",
+      "shortPath": "s/coolgmjo/",
+      "shortUrl": "https://is.gd/36LmbL",
+      "updated": "2026-11-30T11:40:44.057Z"
+    },
+    "escalera-emergencia-falsa-escuadra-olaso-mwyk8nuz": {
+      "path": "p/mwyk8nuz/65ca1ebf14b1/",
+      "shortPath": "s/mxfb5pyu/",
+      "shortUrl": "https://is.gd/1HpiGa",
+      "updated": "2026-11-27T05:48:16.544Z"
+    },
+    "escalera-recta-lateral-interior-mwyk90ue": {
+      "path": "p/mwyk90ue/2ca41bc3d60a/",
+      "shortPath": "s/fssbxq6w/",
+      "shortUrl": "https://is.gd/4gN20X",
+      "updated": "2026-11-27T05:48:33.596Z"
     },
     "garaje2-mws3nfb6": {
-      "path": "p/mws3nfb6/dc32add8ca54/",
-      "shortPath": "s/3qzk3wgk/",
-      "shortUrl": "https://is.gd/Jgmzb2",
+      "path": "p/mws3nfb6/14b17ed4ff0c/",
+      "shortPath": "s/csyx5vh7/",
+      "shortUrl": "https://is.gd/V1Lln0",
       "updated": "2026-11-22T17:17:34.798Z"
     },
+    "puerta-zona-generador-cerrada-mx2yam6j": {
+      "path": "p/mx2yam6j/df86b41bbe50/",
+      "shortPath": "s/36dlig56/",
+      "shortUrl": "https://is.gd/y3KPq3",
+      "updated": "2026-11-30T07:32:49.404Z"
+    },
+    "puerta-zona-generador-despiece-pletinas-mx2yaz0c": {
+      "path": "p/mx2yaz0c/5be8b853ae6e/",
+      "shortPath": "s/lpulqu5o/",
+      "shortUrl": "https://is.gd/hHJCgZ",
+      "updated": "2026-11-30T07:33:02.381Z"
+    },
     "puerta-zona-generador-mwvotkdj": {
-      "path": "p/mwvotkdj/01c6006fb414/",
-      "shortPath": "s/ahdaa35u/",
-      "shortUrl": "https://is.gd/l4Gpi3",
+      "path": "p/mwvotkdj/5552d997c579/",
+      "shortPath": "s/kvjntf6f/",
+      "shortUrl": "https://is.gd/lnWuSP",
       "updated": "2026-11-25T05:33:13.195Z"
     }
   },
