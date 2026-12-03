@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-03T12:46:22.142Z",
+  "actualizado": "2026-12-03T13:03:43.436Z",
   "modelos": [
+    {
+      "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
+      "nombre": "puerta zona generador despiece pletinas",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/puerta-zona-generador-despiece-pletinas-mx7kfq0w.glb",
+      "miniatura": "miniaturas/puerta-zona-generador-despiece-pletinas-mx7kfq0w.jpg",
+      "bytes": 1001184,
+      "fecha": "2026-12-03T13:03:43.436Z"
+    },
     {
       "id": "mesa-empaquetado-completa-mx7jtcne",
       "nombre": "mesa empaquetado completa",
