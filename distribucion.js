@@ -14,7 +14,7 @@
  const fragment=new URLSearchParams(location.hash.slice(1)),incoming=fragment.get('direccion');
  if(incoming&&/^[a-f0-9]{64}$/.test(incoming)){put(directionKey,incoming);fragment.delete('direccion');history.replaceState(null,'',location.pathname+location.search+(fragment.size?'#'+fragment:''))}
  let linkedCentral=null,linkPending=null,linkFailure=null;
- function centralBearer(){const gh=adminToken?.();return linkedCentral&&gh===linkedCentral.github&&Date.now()<linkedCentral.expiresAt?linkedCentral.token:get(centralKey)}
+ function centralBearer(){if(window.EskalaCentralRepository)return window.EskalaCentralRepository.token();const gh=adminToken?.();return linkedCentral&&gh===linkedCentral.github&&Date.now()<linkedCentral.expiresAt?linkedCentral.token:get(centralKey)}
  async function permission(path,body,role){
    const token=role==='central'?centralBearer():role==='direction'?get(directionKey):'';
    const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
@@ -32,6 +32,7 @@
  }
  async function ensureCentral(interactive=false){
    if(centralBearer()){try{if((await permission('/session',undefined,'central')).role==='central')return}catch(e){if(e.status!==403)throw e;linkedCentral=null;put(centralKey,'')}}
+   if(window.EskalaCentralRepository)throw Error('Autoriza la sesión de Central antes de continuar.');
    const github=adminToken?.();
    if(github){
      if(!interactive&&linkFailure?.github===github&&Date.now()<linkFailure.until)throw linkFailure.error;
@@ -59,7 +60,7 @@
  const safe=m=>({id:m.id,nombre:m.nombre||'Diseño',descripcion:m.descripcion||'',categoria:m.categoria||'',archivo:m.archivo,miniatura:m.miniatura||''});
  const decode=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0))));
  const encode=o=>{const bytes=new TextEncoder().encode(JSON.stringify(o,null,2)+'\n');let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)};
- async function request(url,options={}){const r=await fetch(url,{cache:'no-store',...options});if(!r.ok){const e=Error('GitHub '+r.status);e.status=r.status;throw e}return r.json()}
+ async function request(url,options={}){const central=window.EskalaCentralRepository;const parsed=new URL(url,location.href);const apiBase=new URL(api);const scoped=central&&parsed.origin===apiBase.origin&&parsed.pathname.startsWith(apiBase.pathname+'/');const r=scoped?await central.send(parsed.pathname.slice(apiBase.pathname.length)+parsed.search,options):await fetch(url,{cache:'no-store',...options});if(!r.ok){let detail='';if(scoped)try{detail=(await r.json()).error||''}catch{}const e=Error(detail||'GitHub '+r.status);e.status=r.status;throw e}return r.json()}
  async function publicRead(file,force=false){
    const now=Date.now(),snapshot=snapshots.get(file);
    if(!force&&snapshot&&now-snapshot.at<12000)return snapshot.data;
