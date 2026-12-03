@@ -108,6 +108,13 @@
    return {w,jobs};
  }
  async function requireCentralPreview(){
+   const key=window.EskalaCentralRepository?.token()||(()=>{try{return localStorage.getItem('eskala-permissions-central-v162')||''}catch{return ''}})();
+   if(/^[a-f0-9]{64}$/.test(key)){
+     try{
+       const response=await fetch('https://eskala-permisos.taller-mantenimiento.workers.dev/session',{headers:{Authorization:'Bearer '+key},cache:'no-store',credentials:'omit'});
+       if(response.ok&&(await response.json()).role==='central')return;
+     }catch{}
+   }
    const auth=window.EskalaGitHub;
    if(!auth)throw Error('Vista de prueba reservada a Central');
    await auth.restore();
