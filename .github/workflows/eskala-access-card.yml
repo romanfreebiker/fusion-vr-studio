@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'social/acceso-eskala.png'
+      - 'assets/eskala-corporativa.webp'
       - '.github/workflows/eskala-access-card.yml'
   workflow_dispatch:
 permissions:
@@ -26,11 +27,24 @@ jobs:
       - name: Optimize approved card for fast mobile previews
         run: |
           python - <<'PY'
-          from PIL import Image
+          from PIL import Image, ImageOps
           from pathlib import Path
           p=Path('social/acceso-eskala-wa-v2.jpg')
           with Image.open('social/acceso-eskala.png') as source:
               image=source.convert('RGB').resize((960,540), Image.Resampling.LANCZOS)
+              # Use the exact official banner rather than recreating the logo.
+              with Image.open('assets/eskala-corporativa.webp') as brand_source:
+                  brand=brand_source.convert('RGB')
+              w,h=brand.size
+              brand=brand.crop((0,round(h*0.095),w,round(h*0.745)))
+              brand=ImageOps.contain(brand,(900,181),Image.Resampling.LANCZOS)
+              panel=Image.new('RGB',(960,198),brand.getpixel((0,0)))
+              panel.paste(brand,((960-brand.width)//2,0))
+              # Fade to the original approved lower card; preserve all CTA text.
+              mask=Image.new('L',panel.size,255)
+              for y in range(181,198):
+                  mask.paste(round(255*(198-y)/17),(0,y,960,y+1))
+              image.paste(panel,(0,0),mask)
               for quality in (82,78,74,70,66,62,58,54,50):
                   image.save(p, 'JPEG', quality=quality, optimize=True, subsampling=2, progressive=False)
                   if p.stat().st_size < 100000:
