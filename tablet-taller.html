@@ -173,3 +173,4 @@ async function load(force=false){
 detectDirectApi();load();T.subscribe?.(()=>{signature='';load()},e=>console.warn('[ESKALA Terminal] sync',e));setInterval(()=>{if(!document.hidden)load()},15000);addEventListener('focus',load);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 </script>
 </html>
+<script defer src="ldh-banner-integration.js?v=1"></script>
