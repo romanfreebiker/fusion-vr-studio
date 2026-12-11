@@ -17,7 +17,7 @@
  function centralBearer(){const gh=adminToken?.();return linkedCentral&&gh===linkedCentral.github&&Date.now()<linkedCentral.expiresAt?linkedCentral.token:get(centralKey)}
  async function permission(path,body,role){
    const token=role==='central'?centralBearer():role==='direction'?get(directionKey):'';
-   const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
+   const headers={};if(body!==undefined)headers['Content-Type']='application/json';if(token)headers.Authorization='Bearer '+token;
    const res=await fetch(service+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit'});
    const data=await res.json();if(!res.ok){const e=Error(data.error||'Servicio de permisos no disponible');e.status=res.status;e.code=data.code;throw e}return data;
  }
@@ -325,6 +325,14 @@
  }
  async function verifyThirdParty(designId,secret,force=false){
    if(!secret)return null;
+   // Modern links must always be checked by the live permission service.
+   // A failed health probe on a new browser must not make a valid modern
+   // link appear revoked by looking in the legacy GitHub registry.
+   if(/^(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(secret)){
+     const result=await permission('/verify',{designId,token:secret});
+     if(typeof result.valid!=='boolean')throw Error('Respuesta de permisos no válida. Vuelve a intentarlo.');
+     return result.valid?{designId}:null;
+   }
    if(await permissionsLive())return (await permission('/verify',{designId,token:secret})).valid?{designId}:null;
    const hash=await tokenHash(secret),data=await readThird(force),now=Date.now();
    return data.accesses.find(a=>a.designId===designId&&a.tokenHash===hash&&thirdPartyState(a,now)==='active')||null;
@@ -448,7 +456,19 @@
    if(access==='director'||access==='director-preview'){try{return (await list(access,true)).find(m=>m.id===id&&m.status==='active')||null}catch(e){if(e.status===403)return null;throw e}}
    if(access==='demo-invitado'){if(await permissionsLive()){if((await permission('/session',undefined,'central')).role!=='central')return null;}return await catalogModel(id,true);}
    if(!await verifyThirdParty(id,shareSecret,true))return null;
-   return await catalogModel(id,true);
+   // Same-origin catalog first for guests: no GitHub account, stored token,
+   // anonymous API quota or cross-origin catalog request required.
+   try{
+     const url=new URL('catalogo.json',location.href);url.searchParams.set('refresh',String(Date.now()));
+     const catalog=await request(url.href);
+     if(!Array.isArray(catalog?.modelos))throw Error('Catálogo no válido');
+     const found=catalog.modelos.find(m=>m.id===id);
+     if(found)return found;
+   }catch(error){console.warn('Catálogo local no disponible:',error);}
+   // A newly published design may not have reached Pages yet.
+   const found=await catalogModel(id,true);
+   if(!found)throw Error('El diseño todavía no está disponible en el catálogo. Vuelve a intentarlo.');
+   return found;
  }
  async function loadViewer(access,id,shareSecret=''){
    const model=await activeViewerDesign(access,id,shareSecret);
@@ -478,5 +498,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:198,whatsappUrl,copyPreparedMessage,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:201,whatsappUrl,copyPreparedMessage,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();

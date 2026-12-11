@@ -2,7 +2,18 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script>if(new URLSearchParams(location.search).get("modo")==="presentacion")document.documentElement.classList.add("presentation-boot");</script>
+<meta name="referrer" content="no-referrer">
+<script>
+(function(){
+ const p=new URLSearchParams(location.search);
+ if(p.get('modo')==='presentacion')document.documentElement.classList.add('presentation-boot');
+ // Existing shared pages may still embed this viewer. On a phone, open
+ // it as a top-level page before creating WebGL or checking permissions.
+ if(p.get('acceso')==='invitado'&&p.get('share')&&window.top!==window&&(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>0)){
+   try{if(window.top.location.origin===location.origin)window.top.location.replace(location.href);}catch(e){console.warn('No se pudo salir del marco ESKALA',e);}
+ }
+})();
+</script>
 <title>ESKALA Viewer</title><style>.eskala-bar-brand{display:flex;flex-direction:column;white-space:nowrap;color:#fff;padding:4px 10px;border-right:1px solid #49c9e8}.eskala-bar-brand b{font-size:20px;letter-spacing:3px}.eskala-bar-brand small{font-size:9px;color:#9edff1}#presentationBar{border-bottom:1px solid #49c9e8}</style><style>.eskala-sign{display:block;font:italic 11px system-ui;color:#aabbd1;letter-spacing:.3px;margin-top:4px}.eskala-sign b{color:#ff6900;font-style:normal}.eskala-cube{color:#49c9e8}</style>
 <style>
 body{margin:0;background:#142034;color:#f4f7fd;font:16px system-ui}canvas{display:block}[hidden]{display:none!important}
@@ -150,7 +161,7 @@ window.presentationProgress=function(message,percent,error=false){
 window.addEventListener('error',e=>{if(document.getElementById('presentationBoot')?.hidden)return;window.presentationProgress('No se pudo iniciar el visor. Comprueba la conexión.',null,true);});
 window.addEventListener('unhandledrejection',e=>{if(document.getElementById('presentationBoot')?.hidden)return;window.presentationProgress('No se pudo cargar el proyecto.',null,true);});
 </script>
-<script src="./materiales.js?v=15"></script><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=198"></script>
+<script src="./materiales.js?v=16"></script><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=201"></script>
 <header>
 <h1>ESKALA Viewer</h1><span class="eskala-sign">by Roman · <b>62</b> SESENTA&amp;DOS</span>
 <label for="models">Diseño</label><select id="models" disabled></select>
@@ -231,7 +242,7 @@ import {Capsule} from 'three/addons/math/Capsule.js';
 
 const params=new URLSearchParams(location.search), access=params.get('acceso'), shareSecret=params.get('share')||'';
 const presentation=params.get('modo')==='presentacion';let distributedModel=null;
-FusionDistribution.configureStoredAdmin?.();
+if(access!=='invitado')FusionDistribution.configureStoredAdmin?.();
 document.body.classList.toggle('presentation',presentation);
 const status=document.querySelector('#status'), models=document.querySelector('#models');
 const orientation=document.querySelector('#orientation'), appearance=document.querySelector('#appearance');
@@ -265,7 +276,7 @@ let renderer;
 try {
   renderer=new THREE.WebGLRenderer({antialias:true});
 } catch (error) {
-  status.textContent='Este navegador tiene WebGL desactivado. Abre el visor en el navegador de las Quest 2.';
+  status.textContent='Este navegador no ha podido iniciar WebGL 2. Abre el enlace directamente en Safari o Chrome actualizado.';
   throw error;
 }
 renderer.setSize(innerWidth,innerHeight);
@@ -290,6 +301,11 @@ scene.environment=pmrem.fromScene(room,.04).texture;
 scene.environmentIntensity=.88;
 room.dispose();pmrem.dispose();
 document.body.append(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+ event.preventDefault();
+ status.textContent='El navegador ha perdido el contexto gráfico. Cierra otras pestañas y vuelve a abrir el diseño.';
+ if(presentation){const node=document.getElementById('presentationStatus');if(node)node.hidden=false;window.presentationProgress(status.textContent,null,true);}
+});
 const controls=new OrbitControls(camera,renderer.domElement);
 let mouseButtons=0, wheelDistance=0, yaw=0,pitch=0, walkingMode=false, verticalDrag=false, verticalLastY=0, panLastX=0, orbitZoomPending=0;
 let walkTargetYaw=0,walkTargetPitch=0,walkSpeed=0,walkSideSpeed=0;
@@ -304,7 +320,7 @@ if(presentation){
  controls.enabled=true;
  controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;controls.mouseButtons.RIGHT=null;controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
  controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
- const bar=document.createElement('div');bar.id='presentationBar';const buildTag=document.createElement('span');buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · v166';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
+ const bar=document.createElement('div');bar.id='presentationBar';const buildTag=document.createElement('span');buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · R201';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
  presentationTitle=document.createElement('strong');presentationTitle.textContent='ESKALA Viewer · Presentación';const brand=document.createElement('div');brand.className='eskala-presentation-identity';const brandImg=document.createElement('img');brandImg.src='./assets/eskala-corporativa.webp?v=2';brandImg.alt='ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos';brand.append(brandImg);bar.append(brand,presentationTitle);
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;bar.append(b);return b;}
  orbitButton=button('Vista 3D',()=>setPresentationMode(false));walkButton=button('Recorrer a pie',()=>setPresentationMode(true));
@@ -1850,7 +1866,11 @@ async function openModel(){
       if(!globalThis.FusionMaterialLib)throw Error('No se pudo cargar nuestra biblioteca de materiales.');
       status.textContent='Cargando materiales PBR CC0 (si no hay conexión, uso los locales)…';
       if(presentation)window.presentationProgress('Preparando texturas y acabados…',null);
-      await globalThis.FusionMaterialLib.prepare();
+      // Keep exactly the same material resolution and finishes, but do
+      // not allocate or download families that are absent from this model.
+      const kinds=new Set(sourceMaterials.items.map(item=>item.kind).filter(Boolean));
+      if([...kinds].some(kind=>['pine','oak','wood','cladding'].includes(kind)))kinds.add('cladding');
+      await globalThis.FusionMaterialLib.prepare([...kinds]);
     }
     if(load!==generation){dispose(next);return}
     const applied=appearance.value==='library'?applyLibrary(next):0;
@@ -1900,14 +1920,17 @@ async function openModel(){
     fitModelShadows(size);
     // Una estructura espacial creada desde TODAS las mallas del diseño,
     // independientemente de sus materiales, nombres o tamaños.
-    worldOctree=new Octree();
-    worldOctree.fromGraphNode(model);
+    // Presentation does not use immersive VR collision structures.
+    // Avoid duplicating all triangles on mobile without changing rendering.
+    worldOctree=null;
+    if(!presentation){worldOctree=new Octree();worldOctree.fromGraphNode(model);}
     colliderMeshes=[];
     model.traverse(o=>{if(o.isMesh&&o.geometry&&o.visible){colliderMeshes.push(o)}});
     modelFloorY=0;
     collisionTriangles=0;
     model.traverse(o=>{if(o.isMesh&&o.geometry){collisionTriangles+=o.geometry.index?o.geometry.index.count/3:(o.geometry.attributes.position?.count||0)/3}});
-    buildWallIndex(model);
+    wallCells.clear();largeWalls.length=0;wallCount=0;
+    if(!presentation)buildWallIndex(model);
     collisionStops=0;
     geometryRayHits=0;
     resetPhysics();
@@ -1918,7 +1941,7 @@ async function openModel(){
       smoothTurnAxis=0;
       if(menuGroup.visible)updateMenuPlacement(renderer.xr.getCamera(),0);
     }else desktopView();
-    status.textContent='Escala 1:1 · '+[size.x,size.z,size.y].map(n=>n.toLocaleString('es-ES',{maximumFractionDigits:2})).join(' × ')+' m (ancho, fondo, alto) · '+stats.textured+' de '+stats.materials+' materiales con textura · vertical '+upAxis.toUpperCase()+(appearance.value==='library'?' · '+applied+' materiales mejorados':'')+(appearance.value==='diagnostic'?' · MADERA RESALTADA Y RESTO TRANSLÚCIDO':'')+' · paneles revestidos '+(next.userData.fusionVrCladdingPanels||0)+' · origen revestimiento '+(globalThis.FusionMaterialLib?.getSource('cladding')||'desconocido')+' · pintura antracita '+(next.userData.fusionVrAnthraciteMeshes||0)+' mallas (UV CAD '+(next.userData.fusionVrAnthraciteCadUvMeshes||0)+') · PBR externos '+(globalThis.FusionMaterialLib?.remoteLoaded||0)+'/3 · Colisiones: '+collisionTriangles+' triángulos · paredes '+wallCount+' · versión 0.81';
+    status.textContent='Escala 1:1 · '+[size.x,size.z,size.y].map(n=>n.toLocaleString('es-ES',{maximumFractionDigits:2})).join(' × ')+' m (ancho, fondo, alto) · '+stats.textured+' de '+stats.materials+' materiales con textura · vertical '+upAxis.toUpperCase()+(appearance.value==='library'?' · '+applied+' materiales mejorados':'')+(appearance.value==='diagnostic'?' · MADERA RESALTADA Y RESTO TRANSLÚCIDO':'')+' · paneles revestidos '+(next.userData.fusionVrCladdingPanels||0)+(next.userData.fusionVrCladdingPanels?' · origen revestimiento '+(globalThis.FusionMaterialLib?.getSource('cladding')||'desconocido'):'')+' · pintura antracita '+(next.userData.fusionVrAnthraciteMeshes||0)+' mallas (UV CAD '+(next.userData.fusionVrAnthraciteCadUvMeshes||0)+') · PBR externos '+(globalThis.FusionMaterialLib?.remoteLoaded||0)+'/3 · Colisiones: '+collisionTriangles+' triángulos · paredes '+wallCount+' · versión 0.84';
     vrButton.hidden=false;
     if(presentation){window.presentationProgress('Proyecto listo',100);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(load===generation){renderer.render(scene,camera);presentationStatus.hidden=true;presentationStatus.style.display='';}}));}
     return true;
@@ -2166,6 +2189,7 @@ function exitWithdrawnDesign(){
 try{
     if(presentation&&access){
     const id=params.get('diseno');
+    window.presentationProgress('Comprobando permiso de acceso…',null);
     distributedModel=await FusionDistribution.loadViewer(access,id,shareSecret);
     FusionDistribution.watchViewer(access,id,shareSecret,exitWithdrawnDesign);
     const item=distributedModel.meta;orientation.value='z';appearance.value='library';models.add(new Option(item.nombre,item.id));presentationTitle.textContent=item.nombre;document.title=item.nombre+' · ESKALA Viewer';await openModel();

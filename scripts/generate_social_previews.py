@@ -159,6 +159,7 @@ def branded_viewer_page(name, link, viewer):
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}">
@@ -197,7 +198,15 @@ noscript a{{display:block;padding:1rem;color:#73daf0}}
   if(!token){{frame.remove();document.getElementById('eskalaDenied').hidden=false;return;}}
   const target=new URL({json.dumps(viewer,ensure_ascii=False)});
   target.searchParams.set('share',token);
-  frame.src=target.href;
+  target.searchParams.set('v','201');
+  // Open the guest viewer directly on every device, with a manual fallback.
+  frame.style.display='none';
+  const open=document.createElement('a');
+  open.href=target.href;
+  open.textContent='Abrir visor ESKALA';
+  open.style.cssText='display:block;margin:32px auto;padding:16px;max-width:280px;color:#8ee9fd;text-align:center;font:600 17px system-ui;border:1px solid #8ee9fd;border-radius:10px';
+  document.body.append(open);
+  location.replace(target.href);
 }})();
 </script>
 <noscript><a href="{target}">Activa JavaScript para abrir el diseño en ESKALA Studio</a></noscript>
