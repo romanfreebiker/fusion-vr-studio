@@ -197,7 +197,10 @@ noscript a{{display:block;padding:1rem;color:#73daf0}}
   if(!token){{frame.remove();document.getElementById('eskalaDenied').hidden=false;return;}}
   const target=new URL({json.dumps(viewer,ensure_ascii=False)});
   target.searchParams.set('share',token);
-  frame.src=target.href;
+  target.searchParams.set('v','201');
+  // Open the guest viewer directly on every device. No nested WebGL,
+  // no third-party frame storage, and the same individual access token.
+  location.replace(target.href);
 }})();
 </script>
 <noscript><a href="{target}">Activa JavaScript para abrir el diseño en ESKALA Studio</a></noscript>
