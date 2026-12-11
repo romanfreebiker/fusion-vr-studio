@@ -2,7 +2,18 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script>if(new URLSearchParams(location.search).get("modo")==="presentacion")document.documentElement.classList.add("presentation-boot");</script>
+<meta name="referrer" content="no-referrer">
+<script>
+(function(){
+ const p=new URLSearchParams(location.search);
+ if(p.get('modo')==='presentacion')document.documentElement.classList.add('presentation-boot');
+ // Existing shared pages may still embed this viewer. On a phone, open
+ // it as a top-level page before creating WebGL or checking permissions.
+ if(p.get('acceso')==='invitado'&&p.get('share')&&window.top!==window&&(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>0)){
+   try{if(window.top.location.origin===location.origin)window.top.location.replace(location.href);}catch(e){console.warn('No se pudo salir del marco ESKALA',e);}
+ }
+})();
+</script>
 <title>ESKALA Viewer</title><style>.eskala-bar-brand{display:flex;flex-direction:column;white-space:nowrap;color:#fff;padding:4px 10px;border-right:1px solid #49c9e8}.eskala-bar-brand b{font-size:20px;letter-spacing:3px}.eskala-bar-brand small{font-size:9px;color:#9edff1}#presentationBar{border-bottom:1px solid #49c9e8}</style><style>.eskala-sign{display:block;font:italic 11px system-ui;color:#aabbd1;letter-spacing:.3px;margin-top:4px}.eskala-sign b{color:#ff6900;font-style:normal}.eskala-cube{color:#49c9e8}</style>
 <style>
 body{margin:0;background:#142034;color:#f4f7fd;font:16px system-ui}canvas{display:block}[hidden]{display:none!important}
@@ -150,7 +161,7 @@ window.presentationProgress=function(message,percent,error=false){
 window.addEventListener('error',e=>{if(document.getElementById('presentationBoot')?.hidden)return;window.presentationProgress('No se pudo iniciar el visor. Comprueba la conexión.',null,true);});
 window.addEventListener('unhandledrejection',e=>{if(document.getElementById('presentationBoot')?.hidden)return;window.presentationProgress('No se pudo cargar el proyecto.',null,true);});
 </script>
-<script src="./materiales.js?v=15"></script><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=198"></script>
+<script src="./materiales.js?v=15"></script><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=201"></script>
 <header>
 <h1>ESKALA Viewer</h1><span class="eskala-sign">by Roman · <b>62</b> SESENTA&amp;DOS</span>
 <label for="models">Diseño</label><select id="models" disabled></select>
@@ -231,7 +242,7 @@ import {Capsule} from 'three/addons/math/Capsule.js';
 
 const params=new URLSearchParams(location.search), access=params.get('acceso'), shareSecret=params.get('share')||'';
 const presentation=params.get('modo')==='presentacion';let distributedModel=null;
-FusionDistribution.configureStoredAdmin?.();
+if(access==='director'||access==='director-preview')FusionDistribution.configureStoredAdmin?.();
 document.body.classList.toggle('presentation',presentation);
 const status=document.querySelector('#status'), models=document.querySelector('#models');
 const orientation=document.querySelector('#orientation'), appearance=document.querySelector('#appearance');
@@ -265,7 +276,7 @@ let renderer;
 try {
   renderer=new THREE.WebGLRenderer({antialias:true});
 } catch (error) {
-  status.textContent='Este navegador tiene WebGL desactivado. Abre el visor en el navegador de las Quest 2.';
+  status.textContent='Este navegador no ha podido iniciar WebGL 2. Abre el enlace directamente en Safari o Chrome actualizado.';
   throw error;
 }
 renderer.setSize(innerWidth,innerHeight);
@@ -290,6 +301,11 @@ scene.environment=pmrem.fromScene(room,.04).texture;
 scene.environmentIntensity=.88;
 room.dispose();pmrem.dispose();
 document.body.append(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+ event.preventDefault();
+ status.textContent='El navegador ha perdido el contexto gráfico. Cierra otras pestañas y vuelve a abrir el diseño.';
+ if(presentation){const node=document.getElementById('presentationStatus');if(node)node.hidden=false;window.presentationProgress(status.textContent,null,true);}
+});
 const controls=new OrbitControls(camera,renderer.domElement);
 let mouseButtons=0, wheelDistance=0, yaw=0,pitch=0, walkingMode=false, verticalDrag=false, verticalLastY=0, panLastX=0, orbitZoomPending=0;
 let walkTargetYaw=0,walkTargetPitch=0,walkSpeed=0,walkSideSpeed=0;
@@ -1900,14 +1916,17 @@ async function openModel(){
     fitModelShadows(size);
     // Una estructura espacial creada desde TODAS las mallas del diseño,
     // independientemente de sus materiales, nombres o tamaños.
-    worldOctree=new Octree();
-    worldOctree.fromGraphNode(model);
+    // Presentation does not use immersive VR collision structures.
+    // Avoid duplicating all triangles on mobile without changing rendering.
+    worldOctree=null;
+    if(!presentation){worldOctree=new Octree();worldOctree.fromGraphNode(model);}
     colliderMeshes=[];
     model.traverse(o=>{if(o.isMesh&&o.geometry&&o.visible){colliderMeshes.push(o)}});
     modelFloorY=0;
     collisionTriangles=0;
     model.traverse(o=>{if(o.isMesh&&o.geometry){collisionTriangles+=o.geometry.index?o.geometry.index.count/3:(o.geometry.attributes.position?.count||0)/3}});
-    buildWallIndex(model);
+    wallCells.clear();largeWalls.length=0;wallCount=0;
+    if(!presentation)buildWallIndex(model);
     collisionStops=0;
     geometryRayHits=0;
     resetPhysics();
@@ -2166,6 +2185,7 @@ function exitWithdrawnDesign(){
 try{
     if(presentation&&access){
     const id=params.get('diseno');
+    window.presentationProgress('Comprobando permiso de acceso…',null);
     distributedModel=await FusionDistribution.loadViewer(access,id,shareSecret);
     FusionDistribution.watchViewer(access,id,shareSecret,exitWithdrawnDesign);
     const item=distributedModel.meta;orientation.value='z';appearance.value='library';models.add(new Option(item.nombre,item.id));presentationTitle.textContent=item.nombre;document.title=item.nombre+' · ESKALA Viewer';await openModel();
