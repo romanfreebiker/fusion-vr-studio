@@ -242,7 +242,7 @@ import {Capsule} from 'three/addons/math/Capsule.js';
 
 const params=new URLSearchParams(location.search), access=params.get('acceso'), shareSecret=params.get('share')||'';
 const presentation=params.get('modo')==='presentacion';let distributedModel=null;
-if(access==='director'||access==='director-preview')FusionDistribution.configureStoredAdmin?.();
+if(access!=='invitado')FusionDistribution.configureStoredAdmin?.();
 document.body.classList.toggle('presentation',presentation);
 const status=document.querySelector('#status'), models=document.querySelector('#models');
 const orientation=document.querySelector('#orientation'), appearance=document.querySelector('#appearance');
