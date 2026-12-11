@@ -88,12 +88,17 @@ function fetchPhoto(path){
  const work=new Promise((resolve,reject)=>{
    if(typeof Image==='undefined')return reject(Error('Se necesita un navegador para cargar materiales.'));
    const img=new Image();
-   img.onload=()=>resolve(img);
-   img.onerror=()=>reject(Error('No se pudo cargar textura: '+path));
+   let done=false;
+   const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);img.onload=img.onerror=null;if(error)reject(error);else resolve(img);};
+   const timer=setTimeout(()=>{finish(Error('Tiempo agotado al cargar textura: '+path));img.removeAttribute('src');},7000);
+   img.onload=()=>finish();
+   img.onerror=()=>finish(Error('No se pudo cargar textura: '+path));
    if(/^https:\/\//.test(path))img.crossOrigin='anonymous';
-   img.src=new URL(path,document.baseURI).href;
+   try{img.src=new URL(path,document.baseURI).href;}catch(error){finish(error);}
  });
- photoLoads.set(path,work);return work;
+ photoLoads.set(path,work);
+ work.catch(()=>{if(photoLoads.get(path)===work)photoLoads.delete(path);});
+ return work;
 }
 function photoCanvas(img){
  const canvas=document.createElement('canvas');
@@ -147,7 +152,7 @@ async function remotePBR(kind){
  if(!info||typeof fetch!=='function')return null;
  const response=await limited(fetch('https://api.polyhaven.com/files/'+info.slug,{mode:'cors'}),7000);
  if(!response.ok)throw Error('Catálogo PBR HTTP '+response.status);
- const index=await response.json();
+ const index=await limited(response.json(),7000);
  // Poly Haven ofrece un árbol: tipo de mapa -> resolución -> formato -> url.
  const pick=(keys)=>{
    for(const key of keys){
@@ -317,8 +322,13 @@ async function prepareLocalPBR(kind){
  return asset;
 }
 
-async function prepare(){
- await Promise.all(['pine','oak','wood'].map(async kind=>{
+async function prepare(requested=null){
+ // Existing callers without a list retain full preparation. The viewer
+ // requests only material families actually present in the loaded design.
+ const wanted=new Set(Array.isArray(requested)?requested:['pine','oak','wood','cladding','concrete']);
+ if(wanted.has('pineBoard')){wanted.add('pine');wanted.add('cladding');}
+ if(wanted.has('cladding'))wanted.add('pine');
+ await Promise.all(['pine','oak','wood'].filter(kind=>wanted.has(kind)).map(async kind=>{
   if(prepared.has(kind))return;
   if(pending.has(kind))return pending.get(kind);
   const promise=(async()=>{
@@ -356,7 +366,7 @@ async function prepare(){
  }));
  // Estos dos mapas son recursos propios, subidos a GitHub con el proyecto.
  // No requieren Poly Haven ni generar el atlas al abrir el diseño.
- await Promise.all(['cladding','concrete'].map(async kind=>{
+ await Promise.all(['cladding','concrete'].filter(kind=>wanted.has(kind)).map(async kind=>{
   try{await prepareLocalPBR(kind)}
   catch(error){
    console.warn('Material local '+kind+' no disponible; uso respaldo:',error.message);
@@ -646,5 +656,5 @@ function getMaps(kind){
  const data={kind,color,normal,roughness:rough,metalness:spec.metalness,roughnessFactor:spec.roughness,tileMeters:kind==='concrete'?1.10:kind==='pine'?.55:kind==='oak'?.70:kind==='wood'?.85:1,label:spec.label,source:'Procedural'};
  cache.set(kind,data);return data;
 }
-root.FusionMaterialLib={version:15,specs,aliases,identify,describe,getMaps,prepare,get remoteLoaded(){return remoteLoaded},getSource(kind){return getMaps(kind)?.source||'Desconocida'}};
+root.FusionMaterialLib={version:16,specs,aliases,identify,describe,getMaps,prepare,get remoteLoaded(){return remoteLoaded},getSource(kind){return getMaps(kind)?.source||'Desconocida'}};
 })(globalThis);
