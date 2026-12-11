@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-03T13:04:24.167Z",
+  "actualizado": "2026-12-11T11:55:04.017Z",
   "modelos": [
+    {
+      "id": "zona-generador-mxixi23l",
+      "nombre": "zona generador",
+      "categoria": "Vallas perimetro naves",
+      "descripcion": "",
+      "archivo": "modelos/zona-generador-mxixi23l.glb",
+      "miniatura": "miniaturas/zona-generador-mxixi23l.jpg",
+      "bytes": 15005400,
+      "fecha": "2026-12-11T11:55:04.017Z"
+    },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
       "nombre": "puerta zona generador despiece pletinas",
