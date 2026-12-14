@@ -314,13 +314,13 @@ let headDrag=false,headX=0,headY=0;
 const touchPoints=new Map();let touchSnapshot=null;
 let touchGuide=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches);
 const headEuler=new THREE.Euler(0,0,0,'YXZ');
-let presentationStatus,presentationTitle,presentationHint,orbitButton,walkButton;
+let presentationStatus,presentationTitle,presentationHint,orbitButton,walkButton,ldhStickerButton;
 if(presentation){
  renderer.xr.enabled=false;
  controls.enabled=true;
  controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;controls.mouseButtons.RIGHT=null;controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
  controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
- const bar=document.createElement('div');bar.id='presentationBar';const buildTag=document.createElement('span');buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · R201';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
+ const bar=document.createElement('div');bar.id='presentationBar';const buildTag=document.createElement('span');buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · R202';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
  presentationTitle=document.createElement('strong');presentationTitle.textContent='ESKALA Viewer · Presentación';const brand=document.createElement('div');brand.className='eskala-presentation-identity';const brandImg=document.createElement('img');brandImg.src='./assets/eskala-corporativa.webp?v=2';brandImg.alt='ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos';brand.append(brandImg);bar.append(brand,presentationTitle);
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;bar.append(b);return b;}
  orbitButton=button('Vista 3D',()=>setPresentationMode(false));walkButton=button('Recorrer a pie',()=>setPresentationMode(true));
@@ -391,9 +391,10 @@ if(presentation){
  presentationHint=document.createElement('div');presentationHint.id='presentationHint';document.body.append(presentationHint);updateMouseGuide();
  presentationStatus=document.getElementById('presentationBoot');window.presentationProgress('Preparando el proyecto…',null);
  const canvas=renderer.domElement;
+ ldhStickerButton=button('Ocultar pegatinas',()=>{const layer=model?.userData.ldhStickerAnchor;if(layer){layer.visible=!layer.visible;ldhStickerButton.textContent=layer.visible?'Ocultar pegatinas':'Mostrar pegatinas';}});ldhStickerButton.hidden=true;
  const measureBtn=button('Medir',()=>toggleMeasure(measureBtn));button('Borrar medida',()=>clearMeasures());projectionButton=button('Perspectiva',()=>{if(!measurement.active)setProjection(!camera.isOrthographicCamera)});const viewSelect=document.createElement('select');viewSelect.setAttribute('aria-label','Vistas normalizadas');for(const [label,val] of [['Vistas',''],['Frontal','0,0,1'],['Posterior','0,0,-1'],['Izquierda','-1,0,0'],['Derecha','1,0,0'],['Superior','0,1,0'],['Inferior','0,-1,0'],['Isométrica','1,1,1']])viewSelect.add(new Option(label,val));viewSelect.onchange=()=>{if(viewSelect.value)standardView(...viewSelect.value.split(',').map(Number));viewSelect.value=''};bar.append(viewSelect);
  // ESKALA: orden común sin sustituir los controles ni sus eventos.
- const order=['Vista 3D','Recorrer a pie','Inicio','Perspectiva','Vistas','Medir','Borrar medida','Pantalla completa','Mi biblioteca','Terminal Taller','Mis trabajos','Copiar enlace para terceros','WhatsApp','Correo','Accesos terceros'];
+ const order=['Vista 3D','Recorrer a pie','Inicio','Perspectiva','Vistas','Medir','Borrar medida','Ocultar pegatinas','Pantalla completa','Mi biblioteca','Terminal Taller','Mis trabajos','Copiar enlace para terceros','WhatsApp','Correo','Accesos terceros'];
  const rank=n=>n===viewSelect?4:order.indexOf(n.textContent.trim());
  const items=[...bar.children].filter(n=>n.tagName==='BUTTON'||n===viewSelect);
  items.sort((a,b)=>rank(a)-rank(b));if(access==='invitado'||access==='demo-invitado'){
@@ -402,7 +403,7 @@ if(presentation){
    for(const [cls,label] of [['external-main','ENTORNO DE VISUALIZACIÓN 3D'],['external-sub','PRESENTACIÓN DE DISEÑO'],['external-notice','ACCESO PRIVADO Y TEMPORAL · DISEÑO PROPIEDAD DE SKLUM']]){
      const line=document.createElement('div');line.className=cls;line.textContent=label;identity.append(line);
    }
-   buildTag.textContent='R201';
+   buildTag.textContent='R202';
    buildTag.style.cssText='font-size:10px;font-weight:600;letter-spacing:.04em;color:#9bbbd0;line-height:1.2;padding:0';
    identity.append(buildTag);bar.prepend(brand,identity,presentationTitle);
  }else{if(!access)bar.classList.add('eskala-central-presentation');bar.prepend(brand,presentationTitle,buildTag);}for(const n of items)bar.append(n);
@@ -1936,6 +1937,7 @@ async function openModel(){
       anchor.name='LDH_STICKERS_VISUAL_ONLY';anchor.matrix.copy(model.matrixWorld);anchor.matrixAutoUpdate=false;
       anchor.add(model.userData.ldhDetachedStickers);scene.add(anchor);model.userData.ldhStickerAnchor=anchor;
     }
+    if(ldhStickerButton){ldhStickerButton.hidden=!model.userData.ldhStickerAnchor;ldhStickerButton.textContent='Ocultar pegatinas';}
     fitModelShadows(size);
     // Una estructura espacial creada desde TODAS las mallas del diseño,
     // independientemente de sus materiales, nombres o tamaños.
