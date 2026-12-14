@@ -4879,7 +4879,7 @@ async function replaceDesign(model){
  const revision=Date.now().toString(36),path='modelos/'+target.id+'-'+revision+'.glb';
  const blob=await githubRequest('POST','/git/blobs',{content:await fileToB64(f),encoding:'base64'});
  const entries=[{path,mode:'100644',type:'blob',sha:blob.sha}];let cover=target.miniatura;
- try{const {createModelThumbnail}=await import('./thumbnail-generator.js');const image=await createModelThumbnail(f);const coverBlob=await githubRequest('POST','/git/blobs',{content:image,encoding:'base64'});cover='miniaturas/'+target.id+'-'+revision+'.jpg';entries.push({path:cover,mode:'100644',type:'blob',sha:coverBlob.sha})}catch(e){toast('Se conserva la miniatura anterior: '+e.message,true)}
+ try{const {createModelThumbnail}=await import('./thumbnail-generator.js?v=ldh77');const image=await createModelThumbnail(f);const coverBlob=await githubRequest('POST','/git/blobs',{content:image,encoding:'base64'});cover='miniaturas/'+target.id+'-'+revision+'.jpg';entries.push({path:cover,mode:'100644',type:'blob',sha:coverBlob.sha})}catch(e){toast('Se conserva la miniatura anterior: '+e.message,true)}
  const oldPaths=[target.archivo,target.miniatura].filter(p=>p&&p!==cover&&p!==path&&/^(modelos|miniaturas)\/[a-zA-Z0-9_.-]+$/.test(p)&&!catalog.modelos.some(m=>m.id!==target.id&&(m.archivo===p||m.miniatura===p)));
  // Previous revision stays in Git history; no stale filename is reused.
  Object.assign(target,{archivo:path,miniatura:cover,bytes:f.size,actualizado:new Date().toISOString()});
@@ -4962,7 +4962,7 @@ thumbnailsButton.addEventListener('click',async()=>{
   state.busy=true;thumbnailsButton.disabled=true;
   let done=0,failed=0;
   try{
-    const {createModelThumbnail}=await import('./thumbnail-generator.js');
+    const {createModelThumbnail}=await import('./thumbnail-generator.js?v=ldh77');
     const catalog=await loadCatalog();
     const models=Array.isArray(catalog.modelos)?catalog.modelos:[];
     const missing=models.filter(item=>!item.miniatura&&/^modelos\/[a-zA-Z0-9_-]+\.glb$/.test(item.archivo||''));
@@ -5016,6 +5016,32 @@ async function fileSelected(){
   }catch(error){if(current===selectionCheck)$('modelInfo').textContent+=' · '+error.message}
 }
 $('modelFile').addEventListener('change',fileSelected);
+ // Local LDHconnect draft handoff. No publication or permission changes.
+ (function(){
+   const nonce=new URLSearchParams(location.hash.slice(1)).get('ldh-glb');
+   if(new URLSearchParams(location.search).get('ldh_import')!=='1'||!/^[a-f0-9]{32}$/.test(nonce||'')||!window.opener)return;
+   const source=window.opener;let accepted=false;
+   const reply=kind=>{try{source.postMessage({kind,nonce},'*')}catch{}};
+   const receive=async e=>{
+     if(accepted||e.source!==source||e.origin!=='null'||e.data?.kind!=='LDH_GLB_FILE'||e.data.nonce!==nonce)return;
+     accepted=true;window.removeEventListener('message',receive);
+     try{
+       const {buffer,name}=e.data;
+       if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<20||buffer.byteLength>75*1048576||typeof name!=='string'||!/[.]glb$/i.test(name))throw Error('Archivo GLB no válido.');
+       const file=new File([buffer],name.slice(0,200),{type:'model/gltf-binary'});
+       await inspectGlb(file);
+       if(state.busy||$('modelFile').files?.length)throw Error('Hay otra carga en curso.');
+       const dt=new DataTransfer();dt.items.add(file);$('modelFile').files=dt.files;
+       $('modelTitle').value=name.replace(/[.]glb$/i,'');
+       nav('subir');await fileSelected();
+       status('uploadStatus','Diseño de LDHconnect recibido. Revisa los datos y pulsa Guardar diseño en GitHub.','good');
+       reply('LDH_GLB_ACCEPTED');
+       history.replaceState(null,'',location.pathname);
+     }catch(error){reply('LDH_GLB_ERROR');toast('LDHconnect: '+error.message,true)}
+   };
+   window.addEventListener('message',receive);reply('LDH_GLB_READY');
+ })();
+
 const drop=$('modelDrop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});drop.addEventListener('dragleave',()=>drop.classList.remove('over'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f){try{const dt=new DataTransfer();dt.items.add(f);$('modelFile').files=dt.files;fileSelected()}catch{toast('Selecciona el archivo con el botón de búsqueda',true)}}});
 $('thumbFile').addEventListener('change',()=>{if(thumbPreviewUrl)URL.revokeObjectURL(thumbPreviewUrl);const file=$('thumbFile').files?.[0];$('thumbPreview').replaceChildren();if(file){thumbPreviewUrl=URL.createObjectURL(file);const img=document.createElement('img');img.src=thumbPreviewUrl;img.alt='Portada provisional';$('thumbPreview').append(img)}else $('thumbPreview').append(textNode('span','◈','fallback'))});
 function fileToB64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('No se pudo leer el archivo.'));reader.readAsDataURL(file)})}
@@ -5054,7 +5080,7 @@ $('uploadForm').addEventListener('submit',async e=>{
        coverExtension=img.type==='image/png'?'png':img.type==='image/webp'?'webp':'jpg';
      }else{
        progress(52,'Generando miniatura 3D automáticamente...');
-       const {createModelThumbnail}=await import('./thumbnail-generator.js');
+       const {createModelThumbnail}=await import('./thumbnail-generator.js?v=ldh77');
        coverContent=await createModelThumbnail(model);
      }
      if(coverContent){
