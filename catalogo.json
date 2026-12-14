@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T09:33:11.404Z",
+  "actualizado": "2026-12-14T09:33:31.476Z",
   "modelos": [
     {
       "id": "nova-proba-mxn2r7lg",
@@ -11,16 +11,6 @@
       "miniatura": "miniaturas/nova-proba-mxn2r7lg.jpg",
       "bytes": 34798804,
       "fecha": "2026-12-14T09:33:11.404Z"
-    },
-    {
-      "id": "prova-pegat-mxn1izun",
-      "nombre": "prova pegat",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/prova-pegat-mxn1izun.glb",
-      "miniatura": "miniaturas/prova-pegat-mxn1izun.jpg",
-      "bytes": 34776992,
-      "fecha": "2026-12-14T08:58:45.503Z"
     },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
