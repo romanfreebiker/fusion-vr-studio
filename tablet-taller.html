@@ -93,7 +93,7 @@ body{min-height:100vh}
  <div class="toolbar"><button id="byDesign" aria-pressed="true">Por diseños</button><button id="byWorker" aria-pressed="false">Por operarios</button><input id="search" placeholder="Buscar diseño u operario…" aria-label="Buscar"><select id="filter" aria-label="Estado"><option value="all">Todos los trabajos</option><option value="assigned">Adjudicados</option><option value="pending">Pendientes de adjudicar</option></select></div><section id="workers"></section>
 </main>
 <script src="distribucion.js?v=195"></script>
-<script src="github-session.js?v=1"></script><script src="taller.js?v=203"></script>
+<script src="github-session.js?v=1"></script><script src="taller.js?v=204"></script>
 <script>
 const T=window.EskalaTaller,statusNode=document.getElementById('status'),grid=document.getElementById('workers'),summary=document.getElementById('summary');
 const storageKey='eskala-tablet-taller-key',legacyKey='eskala-central-taller-key';
@@ -124,7 +124,7 @@ function el(tag,text='',cls=''){const n=document.createElement(tag);n.textConten
 function button(label,fn,cls=''){const b=el('button',label,cls);b.type='button';b.onclick=fn;return b}
 function choose(values,value){const n=document.createElement('select');for(const v of values)n.add(new Option(v,v));n.value=value||values[0];return n}
 function field(title,input){const n=el('label',title,'field');n.append(input);return n}
-function openUrl(id){if(!adminMode)return T.tabletViewer(key,id);const u=new URL('visor-taller.html',location.href);for(const [k,v] of Object.entries({modo:'presentacion',acceso:'tablet',adminTablet:'1',v:'203',diseno:id}))u.searchParams.set(k,v);return u.href}
+function openUrl(id){if(!adminMode)return T.tabletViewer(key,id);const u=new URL('visor-taller.html',location.href);for(const [k,v] of Object.entries({modo:'presentacion',acceso:'tablet',adminTablet:'1',v:'204',diseno:id}))u.searchParams.set(k,v);return u.href}
 async function apply(payload){
  if(writing)return false;writing=true;
  try{await mutate(payload,x=>{
