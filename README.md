@@ -8,7 +8,9 @@ Los enlaces más cortos usan is.gd y abren la tarjeta del diseño en ESKALA Stud
 
 ## Planos de Fusion en Central y Terminal Taller
 
-La rama `feature/planos-fusion` añade la recepción conjunta de un diseño GLB y varios PDF generados por LDHconnect. **Guardar diseño** registra el paquete en Central. En la ficha, **Archivo → Planos** permite revisar los PDF, elegir los que necesita taller y publicar la selección. Los PDF se almacenan en el bucket privado `eskala-planos-privados`. El modelo 3D usa el mismo catálogo y almacenamiento de ESKALA que los diseños existentes.
+La rama `feature/planos-fusion` recibe un diseño GLB y varios PDF generados por LDHconnect. **Guardar diseño** registra el paquete en Central. **Archivo → Planos** permite abrir, añadir, renombrar, sustituir y quitar PDF de la ficha. Las revisiones guardadas en Central se mantienen aparte de los planos publicados en taller.
+
+**Taller → Enviar a Terminal** abre la selección de PDF del diseño. Central envía el 3D y publica la lista marcada en una sola acción. Para un trabajo que ya está en el Terminal, **Actualizar planos en Terminal** confirma una nueva selección. El catálogo y el almacenamiento de los modelos 3D siguen el flujo existente de ESKALA. El PDF se almacena en el bucket privado `eskala-planos-privados`.
 
 Para una prueba de integración, prepara un bucket R2 privado y enlázalo al Worker de permisos como `PLANOS`. Sirve Central y Terminal con el código de la rama y el origen admitido por sus servicios. Conserva el bucket privado y prueba primero con un modelo sin datos de producción. En Terminal, se comprueban tanto la publicación hecha por Central como el acceso y la presencia actuales del trabajo. Al renovar el enlace del Terminal, vuelve a enviar la selección de planos desde el navegador de Central que conserva el nuevo enlace.
 

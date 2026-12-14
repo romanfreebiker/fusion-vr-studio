@@ -4,6 +4,20 @@ const maxJob = 40 * 1024 * 1024;
 const planId = /^[a-f0-9]{32}$/;
 const rootId = /^[A-Za-z0-9_-]{1,120}$/;
 
+function validPlanDetails(plan) {
+  return typeof plan?.name === 'string' && plan.name.trim() && plan.name.length <= 160 &&
+    Number.isInteger(plan.revision) && plan.revision >= 1;
+}
+
+async function validPdf(file) {
+  return file instanceof File && file.type === 'application/pdf' &&
+    file.size >= 6 && file.size <= maxPdf && await file.slice(0, 5).text() === '%PDF-';
+}
+
+function visiblePlans(plans) {
+  return plans.map(({id, name, revision, size}) => ({id, name, revision, size}));
+}
+
 async function tabletHasDesign(design, digest) {
   const request = await fetch(tabletDocument, {cache: 'no-store', redirect: 'error'});
   if (!request.ok) throw Error('No se pudo verificar el acceso de Terminal Taller.');
@@ -20,7 +34,7 @@ export async function handlePlanos({request, env, role, bearer, digest, reply, h
   const method = request.method;
   if (extra !== undefined || !['central', 'terminal'].includes(scope) || !rootId.test(design || '') ||
       (operation === 'pdf' ? !planId.test(id || '') : id !== undefined) ||
-      !['manifest', 'pdf', 'publish', 'upload'].includes(operation)) {
+      !['manifest', 'pdf', 'publish', 'upload', 'edit'].includes(operation)) {
     return reply({error: 'Ruta de planos no válida.'}, 404);
   }
   if (scope === 'central' && role !== 'central') return reply({error: 'Acceso de Central requerido.'}, 403);
@@ -36,6 +50,13 @@ export async function handlePlanos({request, env, role, bearer, digest, reply, h
   const draftKey = design + '/draft.json';
   const publishedKey = design + '/terminal.json';
   const readManifest = async key => (await bucket.get(key))?.json();
+  const readDraft = async () => {
+    const object = await bucket.get(draftKey);
+    return {draft: object && await object.json(), etag: object?.etag};
+  };
+  const saveDraft = (value, etag) => bucket.put(draftKey, JSON.stringify(value), {
+    onlyIf: etag ? {etagMatches: etag} : {etagDoesNotMatch: '*'},
+  });
   const pdfKey = (version, plan) => design + '/' + version + '/' + plan + '.pdf';
 
   if (scope === 'central' && method === 'POST' && operation === 'upload') {
@@ -52,11 +73,7 @@ export async function handlePlanos({request, env, role, bearer, digest, reply, h
     const plans = [];
     for (const plan of meta.plans) {
       const file = form.get(plan.id);
-      if (!planId.test(plan.id || '') || ids.has(plan.id) ||
-          typeof plan.name !== 'string' || !plan.name.trim() || plan.name.length > 160 ||
-          !Number.isInteger(plan.revision) || plan.revision < 1 ||
-          !(file instanceof File) || file.type !== 'application/pdf' || file.size < 6 || file.size > maxPdf ||
-          new TextDecoder().decode(await file.slice(0, 5).arrayBuffer()) !== '%PDF-') {
+      if (!planId.test(plan.id || '') || ids.has(plan.id) || !validPlanDetails(plan) || !await validPdf(file)) {
         return reply({error: 'Algún plano del paquete no es válido.'}, 400);
       }
       ids.add(plan.id);
@@ -64,15 +81,66 @@ export async function handlePlanos({request, env, role, bearer, digest, reply, h
       plans.push({id: plan.id, name: plan.name, revision: plan.revision, size: file.size});
     }
     if (total > maxJob) return reply({error: 'Los planos juntos superan 40 MiB.'}, 413);
+    const {etag} = await readDraft();
     const version = crypto.randomUUID();
-    try {
-      for (const plan of plans) await bucket.put(pdfKey(version, plan.id), await form.get(plan.id).arrayBuffer());
-      await bucket.put(draftKey, JSON.stringify({version, model: meta.model, plans}));
-    } catch (error) {
-      await bucket.delete(plans.map(plan => pdfKey(version, plan.id))).catch(() => {});
-      throw error;
+    for (const plan of plans) plan.objectVersion = version;
+    const keys = plans.map(plan => pdfKey(version, plan.id));
+    for (const plan of plans) await bucket.put(pdfKey(version, plan.id), await form.get(plan.id).arrayBuffer());
+    if (!await saveDraft({version, model: meta.model, plans}, etag)) {
+      await bucket.delete(keys).catch(() => {});
+      return reply({error: 'Otro usuario cambió los planos. Vuelve a intentarlo.'}, 409);
     }
     return reply({ok: true});
+  }
+  if (scope === 'central' && method === 'POST' && operation === 'edit') {
+    const bytes = Number(request.headers.get('Content-Length'));
+    if (!bytes || bytes > maxPdf + 128 * 1024) return reply({error: 'El plano supera 12 MiB.'}, 413);
+    const [form, current, model] = await Promise.all([request.formData(), readDraft(), catalogDesign(design)]);
+    const {draft, etag} = current;
+    const input = JSON.parse(String(form.get('meta') || 'null'));
+    if (!draft || draft.model !== model?.archivo || draft.version !== input?.version) {
+      return reply({error: 'Los planos o el diseño cambiaron. Abre otra vez la ficha.'}, 409);
+    }
+    const action = input.action;
+    if (!['add', 'replace', 'rename', 'remove'].includes(action)) {
+      return reply({error: 'Edición no válida.'}, 400);
+    }
+    const plans = draft.plans.map(plan => ({...plan, objectVersion: plan.objectVersion || draft.version}));
+    const index = plans.findIndex(plan => plan.id === input.id);
+    if (action !== 'add' && index < 0) return reply({error: 'El plano ya no está en la ficha.'}, 404);
+    if (action === 'add' && plans.length === 12) return reply({error: 'El diseño admite hasta 12 planos.'}, 400);
+    if (action !== 'remove' && !validPlanDetails(input)) return reply({error: 'Nombre o revisión no válidos.'}, 400);
+
+    const version = crypto.randomUUID();
+    let newPdf, newKey;
+    if (action === 'add' || action === 'replace') {
+      newPdf = form.get('pdf');
+      if (!await validPdf(newPdf)) return reply({error: 'Selecciona un PDF válido de hasta 12 MiB.'}, 400);
+      const old = plans[index];
+      if (old && input.revision <= old.revision) {
+        return reply({error: 'Usa una revisión superior para reemplazar el PDF.'}, 400);
+      }
+      const updated = {
+        id: old?.id || crypto.randomUUID().replaceAll('-', ''),
+        name: input.name.trim(), revision: input.revision, size: newPdf.size, objectVersion: version,
+      };
+      if (old) plans[index] = updated;
+      else plans.push(updated);
+      newKey = pdfKey(version, updated.id);
+    } else if (action === 'rename') {
+      plans[index].name = input.name.trim();
+    } else {
+      plans.splice(index, 1);
+    }
+    if (plans.reduce((size, plan) => size + plan.size, 0) > maxJob) {
+      return reply({error: 'Los planos juntos superan 40 MiB.'}, 413);
+    }
+    if (newKey) await bucket.put(newKey, await newPdf.arrayBuffer());
+    if (!await saveDraft({version, model: draft.model, plans}, etag)) {
+      if (newKey) await bucket.delete(newKey).catch(() => {});
+      return reply({error: 'Otro usuario cambió los planos. Abre otra vez la ficha.'}, 409);
+    }
+    return reply({version, plans: visiblePlans(plans)});
   }
   if (scope === 'central' && method === 'POST' && operation === 'publish') {
     const [draft, model, input] = await Promise.all([readManifest(draftKey), catalogDesign(design), request.json()]);
@@ -83,24 +151,29 @@ export async function handlePlanos({request, env, role, bearer, digest, reply, h
     const plans = draft.plans.filter(plan => input.ids.includes(plan.id));
     if (plans.length !== input.ids.length) return reply({error: 'Selección de planos no válida.'}, 400);
     const terminalKey = typeof input.terminalKey === 'string' ? input.terminalKey : '';
-    if (!/^[a-f0-9]{48}$/.test(terminalKey)) return reply({error: 'Falta el acceso local de Terminal Taller.'}, 400);
-    const digestBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(terminalKey));
-    const terminalHash = Array.from(new Uint8Array(digestBytes), byte => byte.toString(16).padStart(2, '0')).join('');
+    let terminalHash = '';
+    if (plans.length) {
+      if (!/^[a-f0-9]{48}$/.test(terminalKey)) return reply({error: 'Falta el acceso local de Terminal Taller.'}, 400);
+      const digestBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(terminalKey));
+      terminalHash = Array.from(new Uint8Array(digestBytes), byte => byte.toString(16).padStart(2, '0')).join('');
+    }
     await bucket.put(publishedKey, JSON.stringify({...draft, terminalHash, plans}));
-    return reply({ok: true, plans});
+    return reply({ok: true, plans: visiblePlans(plans)});
   }
   if (method !== 'GET' || !['manifest', 'pdf'].includes(operation)) return reply({error: 'Método no permitido.'}, 405);
 
   const published = scope === 'terminal' || url.searchParams.get('vista') === 'terminal';
   const manifest = await readManifest(published ? publishedKey : draftKey);
-  if (scope === 'terminal' && manifest && manifest.terminalHash !== digest) {
+  if (scope === 'terminal' && manifest?.plans.length && manifest.terminalHash !== digest) {
     return reply({error: 'Los planos no están autorizados para este Terminal.'}, 403);
   }
   const model = await catalogDesign(design);
-  const plans = manifest && manifest.model === model?.archivo ? manifest.plans : [];
-  if (operation === 'manifest') return reply({plans, version: plans.length ? manifest.version : null});
-  if (!plans.some(plan => plan.id === id)) return reply({error: 'Plano no disponible.'}, 404);
-  const pdf = await bucket.get(pdfKey(manifest.version, id));
+  const matching = manifest && manifest.model === model?.archivo;
+  const plans = matching ? manifest.plans : [];
+  if (operation === 'manifest') return reply({plans: visiblePlans(plans), version: matching ? manifest.version : null});
+  const plan = plans.find(item => item.id === id);
+  if (!plan) return reply({error: 'Plano no disponible.'}, 404);
+  const pdf = await bucket.get(pdfKey(plan.objectVersion || manifest.version, id));
   if (!pdf) return reply({error: 'Plano no disponible.'}, 404);
   return new Response(pdf.body, {headers: {
     ...headers, 'Content-Type': 'application/pdf', 'Content-Length': String(pdf.size),

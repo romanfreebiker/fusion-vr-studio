@@ -4911,15 +4911,22 @@ function render(){
     distribution.onclick=updateDistribution;distribution.style.cursor='pointer';
     const workshopGroup=group('workshop','Taller · producción','▤');
     const tabletBtn=textNode('button','Comprobando Terminal…','button secondary small');tabletBtn.type='button';tabletBtn.disabled=true;workshopGroup.append(tabletBtn);
+    const updateTabletPlans=textNode('button','Actualizar planos en Terminal','button secondary small');
+    updateTabletPlans.hidden=true;
+    if(m.tienePlanos){
+      updateTabletPlans.onclick=()=>manageFusionPlans(m,{sendToTablet:true,update:true}).catch(error=>toast(error.message,true));
+      workshopGroup.append(updateTabletPlans);
+    }
     async function refreshTabletState(){
       try{
         const d=await window.EskalaTaller.data(state.token||'');
         const assignments=(d.jobs||[]).filter(j=>j.design===m.id);const assigned=assignments.length>0;const names=[...new Set(assignments.map(j=>{const w=(d.workers||[]).find(w=>w.id===j.worker);return w?w.label+(w.active?'':' (baja)'):'Operario no disponible'}))];
         const direct=(Array.isArray(d.tabletJobs)?d.tabletJobs:[]).some(j=>j.design===m.id);
+        updateTabletPlans.hidden=!(m.tienePlanos&&(direct||assigned));
         if(assigned){dest(workshopStatus,'assigned','Adjudicado · '+names.join(', '));assign.textContent='Gestionar adjudicación';tabletBtn.textContent='En Terminal · adjudicado';tabletBtn.disabled=true;tabletBtn.dataset.mode='assigned';}
         else if(direct){dest(workshopStatus,'tablet','Pendiente de adjudicar');assign.textContent='Adjudicar a operario';tabletBtn.textContent='Retirar de Terminal';tabletBtn.disabled=false;tabletBtn.dataset.mode='remove';}
         else{dest(workshopStatus,'none','Sin gestionar en taller');assign.textContent='Adjudicar a operario';tabletBtn.textContent='Enviar a Terminal';tabletBtn.disabled=false;tabletBtn.dataset.mode='add';}
-      }catch(e){dest(workshopStatus,'unknown','Taller · no comprobado');tabletBtn.textContent='Terminal no disponible';tabletBtn.disabled=true;tabletBtn.title=e.message}
+      }catch(e){dest(workshopStatus,'unknown','Taller · no comprobado');tabletBtn.textContent='Terminal no disponible';tabletBtn.disabled=true;tabletBtn.title=e.message;updateTabletPlans.hidden=true}
     }
     tabletBtn.onclick=async()=>{
       tabletBtn.disabled=true;
@@ -4927,12 +4934,10 @@ function render(){
         if(tabletBtn.dataset.mode==='remove'){
           await window.EskalaTaller.change(state.token,x=>{x.tabletJobs=(Array.isArray(x.tabletJobs)?x.tabletJobs:[]).filter(j=>j.design!==m.id)});
           toast('Diseño retirado de Terminal Taller');
+        }else if(m.tienePlanos){
+          await manageFusionPlans(m,{sendToTablet:true});
         }else{
-          await window.EskalaTaller.change(state.token,x=>{
-            if((x.jobs||[]).some(j=>j.design===m.id))return;
-            const rows=Array.isArray(x.tabletJobs)?x.tabletJobs:[];
-            x.tabletJobs=[...rows.filter(j=>j.design!==m.id),{design:m.id,addedAt:new Date().toISOString()}];
-          });
+          await sendDesignToTablet(m.id);
           toast('Diseño enviado a Terminal Taller');
         }
         await refreshTabletState();
@@ -5186,66 +5191,150 @@ async function commitFusionDraft(draft, name, family) {
   await commitLibraryChanges(head,entries,'Guardar diseño de Fusion con planos: '+name);
 }
 
-async function manageFusionPlans(model) {
-  if (!state.token) {toast('Autoriza Central para gestionar los planos.',true);return;}
-  const {planRequest,openPlan} = await planosClient();
-  const draft = await planRequest('central',model.id,'manifest',state.token);
-  const published = await planRequest('central',model.id,'manifest?vista=terminal',state.token);
-  const selected = new Set(published.plans.map(plan => plan.id));
-  const dialog = document.createElement('dialog');
-  dialog.className = 'panel';
-  const heading = textNode('h3','Planos · '+model.nombre);
-  const description = textNode('p','Marca los planos que quieres enviar a Terminal Taller.','muted');
-  const feedback = textNode('p','','muted');
-  feedback.setAttribute('role','status');
-  const list = document.createElement('div'), checks = [];
-  for (const plan of draft.plans) {
-    const line = document.createElement('div'), label = document.createElement('label');
-    const check = document.createElement('input');
-    check.type = 'checkbox';
-    check.value = plan.id;
-    check.checked = selected.has(plan.id) || !published.version;
-    checks.push(check);
-    label.append(check,document.createTextNode(' '+plan.name+' · v'+plan.revision+' '));
-    const view = textNode('button','Ver PDF','button secondary small');
-    view.onclick = () => openPlan('central',model.id,plan,state.token).catch(error => {feedback.textContent=error.message;});
-    line.append(label,view);
-    list.append(line);
-  }
-  if (!draft.plans.length) description.textContent = 'Este 3D no tiene planos vinculados para su revisión actual.';
-  const send = textNode('button','Enviar selección a Terminal','button primary');
-  send.disabled = !checks.length;
-  const close = textNode('button','Cerrar','button secondary');
-  close.onclick = () => dialog.close();
-  send.onclick = async () => {
-    send.disabled = true;
-    try {
-      const terminalKey = localStorage.getItem('eskala-taller-tablet-key') || localStorage.getItem('eskala-central-taller-key') || '';
-      const settings = await window.EskalaTaller.data(state.token);
-      if (!/^[a-f0-9]{48}$/.test(terminalKey) || !settings.tablet?.active ||
-          settings.tablet.hash !== await window.EskalaTaller.hash(terminalKey)) {
-        throw Error('Gestiona los planos desde el navegador de Central que tiene guardado el acceso vigente a Terminal.');
-      }
-      const ids = checks.filter(input=>input.checked).map(input=>input.value);
-      await planRequest('central',model.id,'publish',state.token,{ids,version:draft.version,terminalKey});
-      if (ids.length) {
-        await window.EskalaTaller.change(state.token,data=>{
-          if (!data.jobs.some(job=>job.design===model.id) && !data.tabletJobs.some(job=>job.design===model.id)) {
-            data.tabletJobs.push({design:model.id,addedAt:new Date().toISOString()});
-          }
-        });
-      }
-      dialog.close();
-      toast(ids.length ? 'Selección publicada en Terminal Taller.' : 'Planos retirados de Terminal Taller.');
-      refreshDistributionTiles();
-    } catch (error) {
-      feedback.textContent = error.message;
-    } finally {
-      send.disabled = false;
+async function sendDesignToTablet(design) {
+  await window.EskalaTaller.change(state.token,data=>{
+    if(!data.jobs.some(job=>job.design===design)&&!data.tabletJobs.some(job=>job.design===design)){
+      data.tabletJobs.push({design,addedAt:new Date().toISOString()});
     }
-  };
+  });
+}
+
+async function manageFusionPlans(model,{sendToTablet=false,update=false}={}) {
+  if(!state.token)throw Error('Autoriza Central para gestionar los planos.');
+  const {planRequest,openPlan}=await planosClient();
+  const requestPlan=(resource,data)=>planRequest('central',model.id,resource,state.token,data);
+  let draft=await requestPlan('manifest');
+  if(!draft.version)throw Error('Los planos no corresponden a la revisión actual del modelo 3D.');
+  const published=sendToTablet?await requestPlan('manifest?vista=terminal'):null;
+  const dialog=document.createElement('dialog');
+  dialog.className='panel';
+  const heading=textNode('h3',(sendToTablet?'Enviar a Terminal · ':'Planos · ')+model.nombre);
+  const description=textNode('p',sendToTablet
+    ? 'El diseño 3D se envía con los planos marcados.'
+    : 'Abre, añade o corrige los planos de esta ficha. Taller conserva la selección que ya publicaste.','muted');
+  const feedback=textNode('p','','muted');
+  feedback.setAttribute('role','status');
+  const list=document.createElement('div');
+  const controls=document.createElement('div');
+  const checks=[];
+  let busy=false;
+
+  async function act(action,success){
+    if(busy)return;
+    busy=true;
+    const buttons=[...dialog.querySelectorAll('button:not([disabled])')];
+    for(const button of buttons)button.disabled=true;
+    feedback.textContent='';
+    try{
+      await action();
+      if(dialog.open){
+        feedback.textContent=success;
+        renderPlans();
+      }
+    }catch(error){
+      feedback.textContent=error.message;
+    }finally{
+      busy=false;
+      for(const button of buttons)button.disabled=false;
+      if(!sendToTablet)add.disabled=draft.plans.length>=12;
+    }
+  }
+
+  function editPlan(action,plan,fields={},file){
+    return act(async()=>{
+      const form=new FormData();
+      form.append('meta',JSON.stringify({action,id:plan?.id,version:draft.version,
+        name:plan?.name,revision:plan?.revision,...fields}));
+      if(file)form.append('pdf',file);
+      draft=await requestPlan('edit',form);
+    },'Cambios guardados en Central.');
+  }
+
+  function choosePdf(plan){
+    const picker=document.createElement('input');
+    picker.type='file';
+    picker.accept='application/pdf,.pdf';
+    picker.onchange=()=>{
+      const file=picker.files?.[0];
+      if(!file)return;
+      const name=plan?.name||file.name.replace(/\.pdf$/i,'');
+      void editPlan(plan?'replace':'add',plan,{name,revision:plan?plan.revision+1:1},file);
+    };
+    picker.click();
+  }
+
+  function renderPlans(){
+    list.replaceChildren();
+    checks.length=0;
+    for(const plan of draft.plans){
+      const line=document.createElement('div');
+      if(sendToTablet){
+        const label=document.createElement('label');
+        const check=document.createElement('input');
+        check.type='checkbox';
+        check.value=plan.id;
+        check.checked=!published.version||published.plans.some(previous=>previous.id===plan.id);
+        checks.push(check);
+        label.append(check,document.createTextNode(' '+plan.name+' · v'+plan.revision+' '));
+        line.append(label);
+      }else{
+        const label=document.createElement('label');
+        label.textContent='Nombre · v'+plan.revision+' ';
+        const name=document.createElement('input');
+        name.type='text';
+        name.value=plan.name;
+        name.maxLength=160;
+        label.append(name);
+        const rename=textNode('button','Guardar nombre','button secondary small');
+        rename.onclick=()=>void editPlan('rename',plan,{name:name.value});
+        const replace=textNode('button','Sustituir PDF','button secondary small');
+        replace.onclick=()=>choosePdf(plan);
+        const remove=textNode('button','Quitar','button secondary small');
+        remove.onclick=()=>{
+          if(confirm('¿Quitar «'+plan.name+'» de la ficha de Central?'))void editPlan('remove',plan);
+        };
+        line.append(label,rename,replace,remove);
+      }
+      const view=textNode('button','Ver PDF','button secondary small');
+      view.onclick=()=>openPlan('central',model.id,plan,state.token).catch(error=>{feedback.textContent=error.message;});
+      line.append(view);
+      list.append(line);
+    }
+    if(!draft.plans.length)list.append(textNode('p','Este diseño no tiene planos vinculados.','muted'));
+    if(!sendToTablet)add.disabled=draft.plans.length>=12;
+  }
+
+  const add=textNode('button','Añadir PDF','button secondary');
+  add.onclick=()=>choosePdf(null);
+  const close=textNode('button','Cerrar','button secondary');
+  close.onclick=()=>dialog.close();
+  if(sendToTablet){
+    const send=textNode('button',update?'Actualizar en Terminal':'Enviar diseño a Terminal','button primary');
+    send.onclick=()=>void act(async()=>{
+      const ids=checks.filter(check=>check.checked).map(check=>check.value);
+      let terminalKey='';
+      if(ids.length){
+        terminalKey=localStorage.getItem('eskala-taller-tablet-key')||localStorage.getItem('eskala-central-taller-key')||'';
+        const settings=await window.EskalaTaller.data(state.token);
+        if(!/^[a-f0-9]{48}$/.test(terminalKey)||!settings.tablet?.active||
+          settings.tablet.hash!==await window.EskalaTaller.hash(terminalKey)){
+          throw Error('Envía los planos desde el navegador de Central que tiene guardado el acceso vigente de Terminal.');
+        }
+      }
+      await requestPlan('publish',{ids,version:draft.version,terminalKey});
+      await sendDesignToTablet(model.id);
+      dialog.close();
+      toast(ids.length?'Diseño y '+ids.length+' plano(s) listos en Terminal Taller.':'Diseño enviado a Terminal sin planos.');
+      refreshDistributionTiles();
+    },'');
+    controls.append(send);
+  }else{
+    controls.append(add);
+  }
+  controls.append(close);
+  renderPlans();
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-  dialog.append(heading,description,list,feedback,send,close);
+  dialog.append(heading,description,list,feedback,controls);
   document.body.append(dialog);
   dialog.showModal();
 }
