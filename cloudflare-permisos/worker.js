@@ -24,6 +24,23 @@ const cardPublic='https://eskala-permisos.taller-mantenimiento.workers.dev'+card
 const iso=n=>new Date(n).toISOString();
 const view=r=>({id:r.id,designId:r.designId,origin:r.origin,recipient:r.recipient,channel:r.channel,createdAt:iso(r.createdAt),expiresAt:iso(r.expiresAt),status:r.revokedAt?'revoked':'active',effectiveStatus:r.revokedAt?'revoked':r.expiresAt<=Date.now()?'expired':'active'});
 async function jsonFile(name){const r=await fetch(raw+name+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('catalog unavailable');return r.json()}
+ // GitHub raw may briefly lag behind the just-saved Central catalog.
+ // On a miss, consult the authoritative contents API before rejecting a design.
+ // Never grant access based on client-provided catalog metadata.
+ async function catalogDesign(id){
+   const catalog=await jsonFile('catalogo.json');
+   if(!Array.isArray(catalog?.modelos))throw Error('invalid catalog');
+   const found=catalog.modelos.find(m=>m.id===id);
+   if(found)return found;
+   const response=await fetch('https://api.github.com/repos/romanfreebiker/fusion-vr-studio/contents/catalogo.json?ref=main&_='+Date.now(),{
+     headers:{'Accept':'application/vnd.github.raw+json','User-Agent':'ESKALA-Permissions','Cache-Control':'no-cache','X-GitHub-Api-Version':'2022-11-28'},
+     cache:'no-store'
+   });
+   if(!response.ok)throw Error('fresh catalog unavailable');
+   const fresh=await response.json();
+   if(!Array.isArray(fresh?.modelos))throw Error('invalid fresh catalog');
+   return fresh.modelos.find(m=>m.id===id)||null;
+ }
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Vary':'Origin'};
@@ -67,14 +84,14 @@ export default {async fetch(request,env){
  try{
  if(!env.DB||!env.ADMIN_SECRET||!env.DIRECTOR_SECRET)return reply({error:'Configuración incompleta'},503);
  if(await equal(env.ADMIN_SECRET,env.DIRECTOR_SECRET))return reply({error:'Claves deben ser diferentes'},503);
- if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:196,ready:!!active,database:true})}
+ if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:202,ready:!!active,database:true})}
  await env.DB.batch(schema.map(s=>env.DB.prepare(s)));
  if(method==='GET'&&/^\/open\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path)){
  const token=path.slice('/open/'.length),r=await env.DB.prepare('SELECT * FROM shares WHERE tokenHash=? AND revokedAt IS NULL AND expiresAt>?').bind(await hash(token),Date.now()).first();
  const retired=()=>Response.redirect(pages+'retirado.html',302);
  if(!r)return retired();
- const [catalog,manifest]=await Promise.all([jsonFile('catalogo.json'),jsonFile('social/shares.json').catch(()=>null)]);
- const m=catalog.modelos.find(x=>x.id===r.designId);if(!m)return retired();
+ const [m,manifest]=await Promise.all([catalogDesign(r.designId),jsonFile('social/shares.json').catch(()=>null)]);
+ if(!m)return retired();
  const entry=manifest?.designs?.[r.designId];const short=entry?.shortPath;
  const validPath=typeof short==='string'&&/^s\/[a-z2-7]{8}\/$/.test(short);
  const target=new URL(validPath?short:'visor.html',pages);
@@ -169,7 +186,7 @@ export default {async fetch(request,env){
  if(path==='/verify'&&method==='POST'){
  if(typeof body.token!=='string'||body.token.length>128)return reply({valid:false});
  const r=await env.DB.prepare('SELECT * FROM shares WHERE designId=? AND tokenHash=? AND revokedAt IS NULL AND expiresAt>? AND NOT EXISTS (SELECT 1 FROM pending_send p WHERE p.id=shares.id)').bind(String(body.designId||''),await hash(body.token),Date.now()).first();
- const catalog=r?await jsonFile('catalogo.json'):null;return reply({valid:!!r&&catalog.modelos.some(m=>m.id===r.designId)});
+ return reply({valid:!!r&&!!(await catalogDesign(r.designId))});
  }
  if(!role)return reply({error:'Acceso denegado'},403);
  if(path==='/shares/list'&&method==='POST'){
@@ -180,7 +197,7 @@ export default {async fetch(request,env){
  if(path==='/shares/create'&&method==='POST'){
  const designId=String(body.designId||''),hours=Number(body.hours);
  if(!designId||!Number.isFinite(hours)||hours<1||hours>720)return reply({error:'Datos no válidos'},400);
- const catalog=await jsonFile('catalogo.json');if(!catalog.modelos.some(m=>m.id===designId))return reply({error:'Diseño no disponible'},404);
+ if(!await catalogDesign(designId))return reply({error:'Diseño no disponible'},404);
  if(role==='direction'){const d=await jsonFile('distribucion.json');const h=await env.DB.prepare('SELECT revision FROM hidden WHERE designId=?').bind(designId).first();if(!d.modelos.some(m=>m.id===designId&&m.status==='active'&&(!h||h.revision!==String(m.updated||''))))return reply({error:'Diseño no autorizado'},403)}
  const token=shortToken(),now=Date.now(),id=crypto.randomUUID(),recipient=String(body.recipient||'').slice(0,80),channel=String(body.channel||'link').slice(0,20);
  const draft=body.pending===true;
