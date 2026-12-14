@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T08:05:19.680Z",
+  "actualizado": "2026-12-14T08:22:15.680Z",
   "modelos": [
+    {
+      "id": "prova-pega-mxn081ky",
+      "nombre": "prova pega",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/prova-pega-mxn081ky.glb",
+      "miniatura": "miniaturas/prova-pega-mxn081ky.jpg",
+      "bytes": 34769136,
+      "fecha": "2026-12-14T08:22:15.680Z"
+    },
     {
       "id": "prova-eskala-dir-mxmzm9px",
       "nombre": "prova eskala dir",
