@@ -1828,6 +1828,10 @@ function desktopView(){
   if(presentation&&walkingMode){lockEyeHeight();syncHeadAngles();}
 }
 function dispose(root){
+  // LDH direct GLB: visual-only sticker layer is not part of the measured model.
+  const stickerAnchor=root.userData?.ldhStickerAnchor,stickerLayer=root.userData?.ldhDetachedStickers;
+  if(stickerAnchor){stickerAnchor.removeFromParent();delete root.userData.ldhStickerAnchor;}
+  if(stickerLayer){stickerLayer.removeFromParent();delete root.userData.ldhDetachedStickers;dispose(stickerLayer);}
   const textures=new Set();
   root.traverse(o=>{
     o.geometry?.dispose();
@@ -1853,7 +1857,15 @@ async function openModel(){
     const {scene:next}=await loader.loadAsync(url.href,event=>{if(presentation&&load===generation){const known=event.lengthComputable&&event.total>0;window.presentationProgress(known?'Descargando el modelo 3D · '+Math.round(event.loaded/event.total*100)+'%':'Descargando el modelo 3D…',known?event.loaded/event.total*100:null);}});
     if(presentation)window.presentationProgress('Preparando geometría y materiales…',null);
     if(load!==generation){dispose(next);return}
-    const upAxis=orientation.value;
+    const isLDHDirect=next.userData?.ldhAxis==='Y'||next.name==='LDHconnect_Y_UP';
+    const upAxis=isLDHDirect?'y':orientation.value;
+    if(isLDHDirect){
+      const layer=next.children.find(o=>o.userData?.ldhStickerLayer===true||o.name==='LDH_STICKER_LAYER');
+      if(layer){
+        layer.removeFromParent();next.userData.ldhDetachedStickers=layer;
+        layer.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.raycast=()=>{};for(const m of [o.material].flat()){if(!m)continue;m.toneMapped=false;m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;}}});
+      }
+    }
     switch(upAxis){
       case 'z': next.rotateX(-Math.PI/2); break;
       case '-z': next.rotateX(Math.PI/2); break;
@@ -1919,6 +1931,11 @@ async function openModel(){
     height=size.y;
     scene.add(model);
     model.updateMatrixWorld(true);
+    if(model.userData.ldhDetachedStickers){
+      const anchor=new THREE.Group();
+      anchor.name='LDH_STICKERS_VISUAL_ONLY';anchor.matrix.copy(model.matrixWorld);anchor.matrixAutoUpdate=false;
+      anchor.add(model.userData.ldhDetachedStickers);scene.add(anchor);model.userData.ldhStickerAnchor=anchor;
+    }
     fitModelShadows(size);
     // Una estructura espacial creada desde TODAS las mallas del diseño,
     // independientemente de sus materiales, nombres o tamaños.
