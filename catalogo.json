@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T08:41:58.012Z",
+  "actualizado": "2026-12-14T08:58:45.503Z",
   "modelos": [
+    {
+      "id": "prova-pegat-mxn1izun",
+      "nombre": "prova pegat",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/prova-pegat-mxn1izun.glb",
+      "miniatura": "miniaturas/prova-pegat-mxn1izun.jpg",
+      "bytes": 34776992,
+      "fecha": "2026-12-14T08:58:45.503Z"
+    },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
       "nombre": "puerta zona generador despiece pletinas",
