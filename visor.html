@@ -320,7 +320,7 @@ if(presentation){
  controls.enabled=true;
  controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;controls.mouseButtons.RIGHT=null;controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
  controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
- const bar=document.createElement('div');bar.id='presentationBar';const buildTag=document.createElement('span');buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · R204';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
+ const bar=document.createElement('div');bar.id='presentationBar';const buildTag=document.createElement('span');buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · R205';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
  presentationTitle=document.createElement('strong');presentationTitle.textContent='ESKALA Viewer · Presentación';const brand=document.createElement('div');brand.className='eskala-presentation-identity';const brandImg=document.createElement('img');brandImg.src='./assets/eskala-corporativa.webp?v=2';brandImg.alt='ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos';brand.append(brandImg);bar.append(brand,presentationTitle);
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;bar.append(b);return b;}
  orbitButton=button('Vista 3D',()=>setPresentationMode(false));walkButton=button('Recorrer a pie',()=>setPresentationMode(true));
@@ -403,7 +403,7 @@ if(presentation){
    for(const [cls,label] of [['external-main','ENTORNO DE VISUALIZACIÓN 3D'],['external-sub','PRESENTACIÓN DE DISEÑO'],['external-notice','ACCESO PRIVADO Y TEMPORAL · DISEÑO PROPIEDAD DE SKLUM']]){
      const line=document.createElement('div');line.className=cls;line.textContent=label;identity.append(line);
    }
-   buildTag.textContent='R204';
+   buildTag.textContent='R205';
    buildTag.style.cssText='font-size:10px;font-weight:600;letter-spacing:.04em;color:#9bbbd0;line-height:1.2;padding:0';
    identity.append(buildTag);bar.prepend(brand,identity,presentationTitle);
  }else{if(!access)bar.classList.add('eskala-central-presentation');bar.prepend(brand,presentationTitle,buildTag);}for(const n of items)bar.append(n);
@@ -2302,19 +2302,54 @@ try{
     FusionDistribution.watchViewer(access,id,shareSecret,exitWithdrawnDesign);
     const item=distributedModel.meta;orientation.value='z';appearance.value='library';models.add(new Option(item.nombre,item.id));presentationTitle.textContent=item.nombre;document.title=item.nombre+' · ESKALA Viewer';await openModel();
   }else{
+  const requestedId=params.get('diseno');
   const catalogURL=new URL('catalogo.json',location.href);
   catalogURL.searchParams.set('refresh',String(Date.now()));
-  const response=await fetch(catalogURL.href,{cache:'no-store'});
-  if(!response.ok)throw Error('No se pudo leer el catálogo.');
-  const {modelos=[]}=await response.json();
+  let modelos=[],localError=null,fromRepo=false;
+  try{
+    const response=await fetch(catalogURL.href,{cache:'no-store'});
+    if(!response.ok)throw Error('Catálogo local no disponible');
+    const data=await response.json();
+    if(!Array.isArray(data.modelos))throw Error('Catálogo local no válido');
+    modelos=data.modelos;
+  }catch(error){localError=error;}
+  // Existing access-free Central/library route only. Never bypass loadViewer
+  // or its permission checks for third-party, Direction, or preview links.
+  if(presentation&&requestedId&&!modelos.some(item=>item.id===requestedId)){
+    window.presentationProgress('Comprobando publicación del diseño en GitHub…',null);
+    let fresh=null;
+    const sources=[
+      ['https://api.github.com/repos/romanfreebiker/fusion-vr-studio/contents/catalogo.json?ref=main&_='+Date.now(),{'Accept':'application/vnd.github.raw+json'}],
+      ['https://raw.githubusercontent.com/romanfreebiker/fusion-vr-studio/main/catalogo.json?refresh='+Date.now(),{}]
+    ];
+    for(const [url,headers] of sources){
+      try{
+        const r=await fetch(url,{headers,cache:'no-store',credentials:'omit'});
+        if(!r.ok)continue;
+        const data=await r.json();
+        if(!Array.isArray(data.modelos))continue;
+        fresh=data.modelos;
+        if(fresh.some(item=>item.id===requestedId))break;
+      }catch(error){console.warn('Catálogo de respaldo no disponible:',error);}
+    }
+    if(fresh){modelos=fresh;fromRepo=modelos.some(item=>item.id===requestedId);}
+    if(!fromRepo)throw Error(fresh?'El diseño no consta en el catálogo actualizado. Si acaba de guardarse, comprueba su publicación.':'No se pudo verificar el catálogo actualizado de GitHub. Pulsa Reintentar.');
+  }else if(localError)throw localError;
   orientation.value='z';
   libraryEntries=modelos;
   for(const item of modelos)models.add(new Option(item.nombre,item.archivo));
   if(!models.length)throw Error('Todavía no hay diseños publicados.');
-  const requestedId=new URLSearchParams(location.search).get('diseno');
   const requested=modelos.find(item=>item.id===requestedId);
   if(requested)models.value=requested.archivo;
-  if(presentation){if(!requested)throw Error('El enlace no identifica un diseño disponible.');presentationTitle.textContent=requested.nombre;document.title=requested.nombre+' · ESKALA Viewer';}
+  if(presentation){
+    if(!requested)throw Error('El enlace no identifica un diseño disponible.');
+    if(fromRepo){
+      if(!/^modelos\/[a-zA-Z0-9_-]+\.glb$/i.test(requested.archivo))throw Error('Ruta de modelo no válida.');
+      // The public repository may have the GLB before Pages does.
+      distributedModel={meta:requested,url:'https://raw.githubusercontent.com/romanfreebiker/fusion-vr-studio/main/'+requested.archivo+'?revision='+encodeURIComponent(requested.fecha||Date.now())};
+    }
+    presentationTitle.textContent=requested.nombre;document.title=requested.nombre+' · ESKALA Viewer';
+  }
   for(const control of [models,orientation,appearance])control.disabled=false;
   appearance.value='library';
   await openModel();
