@@ -4724,7 +4724,7 @@ function render(){
     if(m.miniatura){const img=document.createElement('img');img.alt='Miniatura de '+m.nombre;img.loading='lazy';cover.append(img);attachImage(img,m.miniatura)}else{cover.append(textNode('span','◈','fallback'))}
     cover.append(textNode('span','GLB · 3D','type-chip'));tile.append(cover);
     const body=document.createElement('div');body.className='tile-body';body.append(textNode('h3',m.nombre||'Diseño sin nombre'));
-    const view3D=document.createElement('a');view3D.className='button ek-central-view3d';view3D.textContent='Ver 3D';const viewerURL=new URL('visor.html',location.href);viewerURL.searchParams.set('modo','presentacion');viewerURL.searchParams.set('diseno',m.id);viewerURL.searchParams.set('v','187');view3D.href=viewerURL.href;view3D.target='_blank';view3D.rel='noopener';view3D.setAttribute('aria-label','Ver 3D · '+(m.nombre||'Diseño'));body.append(view3D);
+    const view3D=document.createElement('a');view3D.className='button ek-central-view3d';view3D.textContent='Ver 3D';const viewerURL=new URL('visor.html',location.href);viewerURL.searchParams.set('modo','presentacion');viewerURL.searchParams.set('diseno',m.id);viewerURL.searchParams.set('v','202');view3D.href=viewerURL.href;view3D.target='_blank';view3D.rel='noopener';view3D.setAttribute('aria-label','Ver 3D · '+(m.nombre||'Diseño'));body.append(view3D);
 
     const destinations=document.createElement('div');destinations.className='ek-destinations';
     const workshopStatus=textNode('button','Taller · consultando…','ek-destination'),directionStatus=textNode('button','Dirección · consultando…','ek-destination'),thirdStatus=textNode('button','Terceros · consultando…','ek-destination'),fileStatus=textNode('button','Archivo · acciones','ek-destination');
@@ -5002,7 +5002,9 @@ async function inspectGlb(file){
   const json=JSON.parse(new TextDecoder().decode(await file.slice(20,20+jsonLength).arrayBuffer()));
   const nmat=json.materials?.length||0,nimg=json.images?.length||0;
   const textured=(json.materials||[]).filter(m=>m.pbrMetallicRoughness?.baseColorTexture||m.normalTexture||m.occlusionTexture||m.emissiveTexture).length;
-  return {nmat,nimg,textured};
+  const meta=json.scenes?.[json.scene??0]?.extras;
+  const ldh=meta?.ldhDirect===true&&meta.ldhAxis==='Y'?{stickers:Number(meta.stickers)||0,bodies:Number(meta.bodies)||0,dimensionsMm:meta.dimensionsMm}:null;
+  return {nmat,nimg,textured,ldh};
 }
 let selectionCheck=0;
 async function fileSelected(){
@@ -5013,6 +5015,7 @@ async function fileSelected(){
   try{
     const d=await inspectGlb(f);if(current!==selectionCheck)return;
     $('modelInfo').textContent+=' · '+d.nmat+' materiales · '+d.nimg+' imágenes incrustadas · '+d.textured+' materiales texturizados'+(d.nimg?'':' · AVISO: sin texturas; solo colores');
+    if(d.ldh){$('modelInfo').textContent+=' · LDHconnect · escala 1:1 · '+d.ldh.bodies+' cuerpos · '+d.ldh.stickers+' pegatinas';}
   }catch(error){if(current===selectionCheck)$('modelInfo').textContent+=' · '+error.message}
 }
 $('modelFile').addEventListener('change',fileSelected);
