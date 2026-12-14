@@ -1,17 +1,7 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T09:33:31.476Z",
+  "actualizado": "2026-12-14T09:37:59.794Z",
   "modelos": [
-    {
-      "id": "nova-proba-mxn2r7lg",
-      "nombre": "nova proba",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/nova-proba-mxn2r7lg.glb",
-      "miniatura": "miniaturas/nova-proba-mxn2r7lg.jpg",
-      "bytes": 34798804,
-      "fecha": "2026-12-14T09:33:11.404Z"
-    },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
       "nombre": "puerta zona generador despiece pletinas",
