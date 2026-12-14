@@ -1,5 +1,6 @@
 // ESKALA permission service. Credentials are never stored in public GitHub files.
 import tallerCard from './taller-card.js';
+import {handlePlanos} from './planos.js';
 const origin='https://romanfreebiker.github.io';
 const raw='https://raw.githubusercontent.com/romanfreebiker/fusion-vr-studio/main/';
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -106,6 +107,9 @@ export default {async fetch(request,env){
  const bh=bearer?await hash(bearer):'';const session=bh?await env.DB.prepare('SELECT hash FROM sessions WHERE hash=? AND expires>?').bind(bh,Date.now()).first():null;
  const device=bh?await env.DB.prepare('SELECT id FROM direction_devices WHERE hash=? AND approved IS NOT NULL AND revoked IS NULL').bind(bh).first():null;
  const role=session?'central':(device||bearer&&key&&bh===key.value)?'direction':null;
+ if(path.startsWith('/planos/'))return await handlePlanos({
+   request,env,role,bearer,digest:bh,reply,headers,catalogDesign
+ });
  const body=method==='POST'?await request.json():{};
  if(path==='/direction/device/request'&&method==='POST'){
  const token=String(body.token||'');if(!/^[a-f0-9]{64}$/.test(token))return reply({error:'Solicitud no válida'},400);

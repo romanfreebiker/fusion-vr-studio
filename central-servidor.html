@@ -4948,6 +4948,11 @@ function render(){
     }
     const fileGroup=group('file','Archivo','↓');
     const dl=document.createElement('button');dl.className='button secondary small';dl.textContent='↓ Descargar GLB';dl.addEventListener('click',()=>downloadModel(m));fileGroup.append(dl);const replaceBtn=textNode('button','Actualizar GLB','button secondary small');replaceBtn.style.gridColumn='1/-1';replaceBtn.disabled=state.busy;replaceBtn.onclick=()=>replaceDesign(m);fileGroup.append(replaceBtn);
+    if(m.tienePlanos&&state.token){
+      const drawings=textNode('button','Planos','button secondary small');
+      drawings.onclick=()=>manageFusionPlans(m).catch(error=>toast(error.message,true));
+      fileGroup.append(drawings);
+    }
     const remove=textNode('button','Eliminar','button secondary small delete-design');
     remove.type='button';
     remove.disabled=state.busy;
@@ -5104,6 +5109,147 @@ async function inspectGlb(file){
   const textured=(json.materials||[]).filter(m=>m.pbrMetallicRoughness?.baseColorTexture||m.normalTexture||m.occlusionTexture||m.emissiveTexture).length;
   return {nmat,nimg,textured};
 }
+const planosClient = () => import('./planos-central.js?v=1');
+let fusionDraft = null;
+
+async function receiveFusionPlans() {
+  if (new URLSearchParams(location.search).get('ldh_import') !== '3') return;
+  const retry = textNode('button','Reintentar recepción desde Fusion','button secondary');
+  retry.type = 'button';
+  $('uploadStatus').insertAdjacentElement('afterend', retry);
+  let receiving = false;
+  async function receive() {
+    if (receiving || fusionDraft || state.busy || $('modelFile').files?.length) return;
+    receiving = true;
+    retry.hidden = true;
+    nav('subir');
+    status('uploadStatus','Recibiendo diseño y planos desde Fusion…');
+    try {
+      const client = await planosClient();
+      const draft = await client.receiveDraft({signal:AbortSignal.timeout(90000)});
+      if (!draft || !await inspectGlb(draft.model)) throw Error('El 3D de Fusion no es válido.');
+      if (state.busy || $('modelFile').files?.length) throw Error('Ya hay otra carga en curso.');
+      const files = new DataTransfer();
+      files.items.add(draft.model);
+      $('modelFile').files = files.files;
+      $('modelTitle').value = draft.name;
+      fusionDraft = draft;
+      await fileSelected();
+      $('modelInfo').textContent += ' · ' + draft.plans.map(plan => plan.name + ' v' + plan.revision).join(', ');
+      status('uploadStatus','Diseño y '+draft.plans.length+' planos recibidos. Revisa y pulsa Guardar diseño.','good');
+      history.replaceState(null,'',location.pathname);
+      retry.remove();
+    } catch (error) {
+      status('uploadStatus','No se completó la recepción: '+error.message+' Si el navegador lo solicita, permite el acceso local.','bad');
+      retry.hidden = false;
+    } finally {
+      receiving = false;
+    }
+  }
+  retry.onclick = receive;
+  await receive();
+}
+
+async function commitFusionDraft(draft, name, family) {
+  const {planRequest} = await planosClient();
+  draft.id ||= safeName(name).slice(0,65) + '-' + crypto.randomUUID().replaceAll('-','');
+  const id = draft.id, modelPath = 'modelos/'+id+'.glb', ref = encPath(state.branch);
+  const head = (await githubRequest('GET','/git/ref/heads/'+ref)).object.sha;
+  const file = await request('GET','catalogo.json',null,false,false,head);
+  const catalog = b64ToJson(file.content);
+  if (catalog.modelos.some(model => model.id === id)) return;
+  const form = new FormData();
+  const plans = draft.plans.map(({pdf,...plan}) => plan);
+  form.append('meta',JSON.stringify({model:modelPath,plans}));
+  for (const plan of draft.plans) form.append(plan.id,plan.pdf,plan.id+'.pdf');
+  progress(20,'Guardando los planos en el almacenamiento privado…');
+  await planRequest('central',id,'upload',state.token,form);
+  progress(60,'Preparando el modelo 3D…');
+  const blob = await githubRequest('POST','/git/blobs',{content:await fileToB64(draft.model),encoding:'base64'});
+  const entries = [{path:modelPath,mode:'100644',type:'blob',sha:blob.sha}];
+  let cover = '';
+  try {
+    const {createModelThumbnail} = await import('./thumbnail-generator.js');
+    const image = await createModelThumbnail(draft.model);
+    const thumbnail = await githubRequest('POST','/git/blobs',{content:image,encoding:'base64'});
+    cover = 'miniaturas/'+id+'.jpg';
+    entries.push({path:cover,mode:'100644',type:'blob',sha:thumbnail.sha});
+  } catch (error) {
+    console.warn('ESKALA · miniatura de Fusion no disponible:',error.message);
+  }
+  const now = new Date().toISOString();
+  const category = catalogFamilies(catalog).find(value => familyKey(value) === familyKey(family)) || '';
+  const row = {id,nombre:name,categoria:category,descripcion:$('modelDescription').value.trim(),
+               archivo:modelPath,miniatura:cover,bytes:draft.model.size,fecha:now,tienePlanos:true};
+  entries.push({path:'catalogo.json',mode:'100644',type:'blob',
+                content:JSON.stringify({...catalog,actualizado:now,modelos:[row,...catalog.modelos]},null,2)+'\n'});
+  await commitLibraryChanges(head,entries,'Guardar diseño de Fusion con planos: '+name);
+}
+
+async function manageFusionPlans(model) {
+  if (!state.token) {toast('Autoriza Central para gestionar los planos.',true);return;}
+  const {planRequest,openPlan} = await planosClient();
+  const draft = await planRequest('central',model.id,'manifest',state.token);
+  const published = await planRequest('central',model.id,'manifest?vista=terminal',state.token);
+  const selected = new Set(published.plans.map(plan => plan.id));
+  const dialog = document.createElement('dialog');
+  dialog.className = 'panel';
+  const heading = textNode('h3','Planos · '+model.nombre);
+  const description = textNode('p','Marca los planos que quieres enviar a Terminal Taller.','muted');
+  const feedback = textNode('p','','muted');
+  feedback.setAttribute('role','status');
+  const list = document.createElement('div'), checks = [];
+  for (const plan of draft.plans) {
+    const line = document.createElement('div'), label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.value = plan.id;
+    check.checked = selected.has(plan.id) || !published.version;
+    checks.push(check);
+    label.append(check,document.createTextNode(' '+plan.name+' · v'+plan.revision+' '));
+    const view = textNode('button','Ver PDF','button secondary small');
+    view.onclick = () => openPlan('central',model.id,plan,state.token).catch(error => {feedback.textContent=error.message;});
+    line.append(label,view);
+    list.append(line);
+  }
+  if (!draft.plans.length) description.textContent = 'Este 3D no tiene planos vinculados para su revisión actual.';
+  const send = textNode('button','Enviar selección a Terminal','button primary');
+  send.disabled = !checks.length;
+  const close = textNode('button','Cerrar','button secondary');
+  close.onclick = () => dialog.close();
+  send.onclick = async () => {
+    send.disabled = true;
+    try {
+      const terminalKey = localStorage.getItem('eskala-taller-tablet-key') || localStorage.getItem('eskala-central-taller-key') || '';
+      const settings = await window.EskalaTaller.data(state.token);
+      if (!/^[a-f0-9]{48}$/.test(terminalKey) || !settings.tablet?.active ||
+          settings.tablet.hash !== await window.EskalaTaller.hash(terminalKey)) {
+        throw Error('Gestiona los planos desde el navegador de Central que tiene guardado el acceso vigente a Terminal.');
+      }
+      const ids = checks.filter(input=>input.checked).map(input=>input.value);
+      await planRequest('central',model.id,'publish',state.token,{ids,version:draft.version,terminalKey});
+      if (ids.length) {
+        await window.EskalaTaller.change(state.token,data=>{
+          if (!data.jobs.some(job=>job.design===model.id) && !data.tabletJobs.some(job=>job.design===model.id)) {
+            data.tabletJobs.push({design:model.id,addedAt:new Date().toISOString()});
+          }
+        });
+      }
+      dialog.close();
+      toast(ids.length ? 'Selección publicada en Terminal Taller.' : 'Planos retirados de Terminal Taller.');
+      refreshDistributionTiles();
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      send.disabled = false;
+    }
+  };
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.append(heading,description,list,feedback,send,close);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 let selectionCheck=0;
 async function fileSelected(){
   const f=$('modelFile').files?.[0],current=++selectionCheck;
@@ -5115,8 +5261,8 @@ async function fileSelected(){
     $('modelInfo').textContent+=' · '+d.nmat+' materiales · '+d.nimg+' imágenes incrustadas · '+d.textured+' materiales texturizados'+(d.nimg?'':' · AVISO: sin texturas; solo colores');
   }catch(error){if(current===selectionCheck)$('modelInfo').textContent+=' · '+error.message}
 }
-$('modelFile').addEventListener('change',fileSelected);
-const drop=$('modelDrop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});drop.addEventListener('dragleave',()=>drop.classList.remove('over'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f){try{const dt=new DataTransfer();dt.items.add(f);$('modelFile').files=dt.files;fileSelected()}catch{toast('Selecciona el archivo con el botón de búsqueda',true)}}});
+$('modelFile').addEventListener('change',()=>{fusionDraft=null;void fileSelected();});
+const drop=$('modelDrop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});drop.addEventListener('dragleave',()=>drop.classList.remove('over'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f){try{const dt=new DataTransfer();dt.items.add(f);$('modelFile').files=dt.files;fusionDraft=null;fileSelected()}catch{toast('Selecciona el archivo con el botón de búsqueda',true)}}});
 $('thumbFile').addEventListener('change',()=>{if(thumbPreviewUrl)URL.revokeObjectURL(thumbPreviewUrl);const file=$('thumbFile').files?.[0];$('thumbPreview').replaceChildren();if(file){thumbPreviewUrl=URL.createObjectURL(file);const img=document.createElement('img');img.src=thumbPreviewUrl;img.alt='Portada provisional';$('thumbPreview').append(img)}else $('thumbPreview').append(textNode('span','◈','fallback'))});
 function fileToB64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('No se pudo leer el archivo.'));reader.readAsDataURL(file)})}
 function progress(n,msg){$('uploadProgress').style.display='block';$('uploadBar').style.width=n+'%';status('uploadStatus',msg)}
@@ -5125,6 +5271,25 @@ $('uploadForm').addEventListener('submit',async e=>{
  const f=$('modelFile').files?.[0],img=$('thumbFile').files?.[0],name=$('modelTitle').value.trim(),family=$('modelCategory').value;
  if(!state.owner||!state.repo||!state.token){postAuthView='subir';nav('configuracion');status('settingsStatus','Autoriza Central para guardar el diseño seleccionado.');return}
  if(!f||!name){status('uploadStatus','Faltan el nombre o el archivo 3D.','bad');return}
+ if(fusionDraft){
+   state.busy=true;
+   $('uploadBtn').disabled=true;
+   try{
+     await commitFusionDraft(fusionDraft,name,family);
+     fusionDraft=null;
+     $('uploadForm').reset();
+     await fileSelected();
+     progress(100,'Diseño y planos guardados en Central.');
+     await refresh();
+   }catch(error){
+     status('uploadStatus','No se completó el guardado del paquete: '+error.message,'bad');
+   }finally{
+     state.busy=false;
+     $('uploadBtn').disabled=false;
+     render();
+   }
+   return;
+ }
  const isFbx=/\.fbx$/i.test(f.name);
  if(!isFbx&&!/\.glb$/i.test(f.name)){status('uploadStatus','El archivo debe ser .fbx o .glb.','bad');return}
  if(f.size>75*1048576){status('uploadStatus','El archivo supera 75 MB. Optimízalo antes de subirlo a esta versión.','bad');return}
@@ -5184,6 +5349,7 @@ document.addEventListener('visibilitychange',refreshDistributionTiles);
 window.addEventListener('beforeunload',()=>{for(const u of state.thumbUrls.values())URL.revokeObjectURL(u);if(thumbPreviewUrl)URL.revokeObjectURL(thumbPreviewUrl)});
 document.addEventListener('click',e=>{const menu=$('centralSettings');if(menu.open&&!menu.contains(e.target))menu.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('centralSettings').open){$('centralSettings').open=false;$('centralSettings').querySelector('summary').focus()}});
 updateAuthUI();
+void receiveFusionPlans();
 if(centralRepository){document.querySelector('footer span:last-child').textContent='Central operativa · acceso de servidor';}
 render();
 if(state.owner&&state.repo){$('repoLabel').textContent=state.owner+'/'+state.repo+' · '+state.branch;refresh()}

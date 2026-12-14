@@ -152,11 +152,33 @@ function manage(m){
  };
  dlg.addEventListener('close',()=>{editor=null;dlg.remove();signature='';load()},{once:true});document.body.append(dlg);draw();dlg.showModal();
 }
+async function showPlanos(model) {
+ const client=await import('./planos-central.js?v=1');
+ const scope=adminMode?'central':'terminal';
+ const token=adminMode?(localStorage.getItem('eskala-central-session-legacy-server-v1')||''):key;
+ const preview=adminMode?'?vista=terminal':'';
+ const result=await client.planRequest(scope,model.id,'manifest'+preview,token);
+ const dialog=el('dialog','','assignment-dialog');
+ const heading=el('h3','Planos · '+model.nombre);
+ const list=el('div','','assignment-list');
+ const feedback=el('p','','muted');
+ feedback.setAttribute('role','status');
+ for(const plan of result.plans){
+  const row=el('div','','actions');
+  row.append(el('span',plan.name+' · v'+plan.revision),button('Ver PDF',()=>client.openPlan(scope,model.id,plan,token,adminMode).catch(error=>{feedback.textContent=error.message})));
+  list.append(row);
+ }
+ if(!result.plans.length)list.append(el('p','Central todavía no ha publicado planos para este trabajo.','muted'));
+ dialog.append(heading,list,feedback,button('Cerrar',()=>dialog.close()));
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+}
 function paint(){
  if(!current)return;grid.replaceChildren();const map=new Map();for(const j of current.jobs){if(!map.has(j.design))map.set(j.design,{m:j.model,jobs:[]});if(!j.tabletOnly)map.get(j.design).jobs.push(j)}
  const q=document.getElementById('search').value.trim().toLocaleLowerCase('es'),filter=document.getElementById('filter').value;
  const matches=g=>(filter==='all'||(filter==='assigned')===!!g.jobs.length)&&(!q||[g.m.nombre,g.m.categoria,...g.jobs.map(j=>j.workerInfo?.label)].join(' ').toLocaleLowerCase('es').includes(q));
- function row(g,subset=g.jobs){const {m,jobs}=g;const r=el('article','','designrow '+(jobs.length?'assigned':'pending'));const thumb=el('div','','thumb');if(m.miniatura){const img=el('img');img.alt='';img.loading='lazy';img.src=m.miniatura;thumb.append(img)}else thumb.textContent='◇';const info=el('div','','designinfo');info.append(el('strong',m.nombre),el('span',m.categoria||'','muted'));const tags=el('div','','meta');if(!jobs.length)tags.append(el('span','Pendiente de adjudicar','tag pendingtag'));for(const j of subset)tags.append(el('span',(j.workerInfo?.label||'Operario')+' · '+(j.phase||'Pendiente'),'tag workertag'));info.append(tags);const actions=el('div','','actions rowactions');const open=el('a','Ver 3D');open.href=openUrl(m.id);actions.append(open,button(jobs.length?'Gestionar':'Adjudicar',()=>manage(m)),button('Retirar de Terminal',async()=>{if(confirm('¿Retirar este diseño del Terminal y todas sus adjudicaciones?')&&await apply({action:'remove',design:m.id}))await load(true)},'danger'));r.append(thumb,info,actions);return r}
+ function row(g,subset=g.jobs){const {m,jobs}=g;const r=el('article','','designrow '+(jobs.length?'assigned':'pending'));const thumb=el('div','','thumb');if(m.miniatura){const img=el('img');img.alt='';img.loading='lazy';img.src=m.miniatura;thumb.append(img)}else thumb.textContent='◇';const info=el('div','','designinfo');info.append(el('strong',m.nombre),el('span',m.categoria||'','muted'));const tags=el('div','','meta');if(!jobs.length)tags.append(el('span','Pendiente de adjudicar','tag pendingtag'));for(const j of subset)tags.append(el('span',(j.workerInfo?.label||'Operario')+' · '+(j.phase||'Pendiente'),'tag workertag'));info.append(tags);const actions=el('div','','actions rowactions');const open=el('a','Ver 3D');open.href=openUrl(m.id);actions.append(open,button(jobs.length?'Gestionar':'Adjudicar',()=>manage(m)),button('Retirar de Terminal',async()=>{if(confirm('¿Retirar este diseño del Terminal y todas sus adjudicaciones?')&&await apply({action:'remove',design:m.id}))await load(true)},'danger'));if(m.tienePlanos)actions.append(button('Planos',()=>showPlanos(m).catch(error=>{statusNode.textContent=error.message})));r.append(thumb,info,actions);return r}
  const groups=[...map.values()].filter(matches).sort((a,b)=>Number(!a.jobs.length)-Number(!b.jobs.length)||a.m.nombre.localeCompare(b.m.nombre,'es'));
  if(mode==='design'){for(const g of groups)grid.append(row(g))}else{for(const w of current.workers){if(!w.active&&!groups.some(g=>g.jobs.some(j=>j.worker===w.id)))continue;const section=el('section','','workerlist');section.append(el('h2',w.label+(w.active?'':' · baja')));for(const g of groups){const own=g.jobs.filter(j=>j.worker===w.id);if(own.length)section.append(row(g,own))}if(!section.querySelector('article'))section.append(el('p','Sin trabajos asignados','empty'));grid.append(section)}const pending=groups.filter(g=>!g.jobs.length);if(pending.length){const section=el('section','','workerlist');section.append(el('h2','Pendientes de adjudicar'));for(const g of pending)section.append(row(g));grid.append(section)}}
  if(!grid.children.length)grid.append(el('p','No hay trabajos con este filtro.','empty'));
