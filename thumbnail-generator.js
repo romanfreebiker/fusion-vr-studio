@@ -8,7 +8,7 @@ export async function createModelThumbnail(blob){
   try{
     gltf=await new GLTFLoader().loadAsync(url);
     const root=gltf.scene;
-    root.rotation.x=-Math.PI/2; // Fusion 360: Z siempre vertical.
+    if(root.userData?.ldhAxis!=='Y'&&root.name!=='LDHconnect_Y_UP')root.rotation.x=-Math.PI/2; // FBX histórico: Z vertical. GLB LDH: Y vertical estándar.
     root.updateMatrixWorld(true);
     let bounds=new THREE.Box3().setFromObject(root);
     if(bounds.isEmpty())throw Error('Modelo sin geometría visible');
