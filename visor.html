@@ -402,7 +402,9 @@ if(presentation){
    for(const [cls,label] of [['external-main','ENTORNO DE VISUALIZACIÓN 3D'],['external-sub','PRESENTACIÓN DE DISEÑO'],['external-notice','ACCESO PRIVADO Y TEMPORAL · DISEÑO PROPIEDAD DE SKLUM']]){
      const line=document.createElement('div');line.className=cls;line.textContent=label;identity.append(line);
    }
-   buildTag.remove();bar.prepend(brand,identity,presentationTitle);
+   buildTag.textContent='R201';
+   buildTag.style.cssText='font-size:10px;font-weight:600;letter-spacing:.04em;color:#9bbbd0;line-height:1.2;padding:0';
+   identity.append(buildTag);bar.prepend(brand,identity,presentationTitle);
  }else{if(!access)bar.classList.add('eskala-central-presentation');bar.prepend(brand,presentationTitle,buildTag);}for(const n of items)bar.append(n);
  full.textContent='Pantalla completa';
  const root=document.documentElement;
