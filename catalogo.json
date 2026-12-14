@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T09:37:59.794Z",
+  "actualizado": "2026-12-14T10:16:19.766Z",
   "modelos": [
+    {
+      "id": "montaje-vallas-zona-generador-aq-2-mxn4aqh4",
+      "nombre": "MONTAJE VALLAS ZONA GENERADOR AQ-2",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/montaje-vallas-zona-generador-aq-2-mxn4aqh4.glb",
+      "miniatura": "miniaturas/montaje-vallas-zona-generador-aq-2-mxn4aqh4.jpg",
+      "bytes": 34819604,
+      "fecha": "2026-12-14T10:16:19.765Z"
+    },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
       "nombre": "puerta zona generador despiece pletinas",
