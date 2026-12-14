@@ -4724,7 +4724,7 @@ function render(){
     if(m.miniatura){const img=document.createElement('img');img.alt='Miniatura de '+m.nombre;img.loading='lazy';cover.append(img);attachImage(img,m.miniatura)}else{cover.append(textNode('span','◈','fallback'))}
     cover.append(textNode('span','GLB · 3D','type-chip'));tile.append(cover);
     const body=document.createElement('div');body.className='tile-body';body.append(textNode('h3',m.nombre||'Diseño sin nombre'));
-    const view3D=document.createElement('a');view3D.className='button ek-central-view3d';view3D.textContent='Ver 3D';const viewerURL=new URL('visor.html',location.href);viewerURL.searchParams.set('modo','presentacion');viewerURL.searchParams.set('diseno',m.id);viewerURL.searchParams.set('v','202');view3D.href=viewerURL.href;view3D.target='_blank';view3D.rel='noopener';view3D.setAttribute('aria-label','Ver 3D · '+(m.nombre||'Diseño'));body.append(view3D);
+    const view3D=document.createElement('a');view3D.className='button ek-central-view3d';view3D.textContent='Ver 3D';const viewerURL=new URL('visor.html',location.href);viewerURL.searchParams.set('modo','presentacion');viewerURL.searchParams.set('diseno',m.id);viewerURL.searchParams.set('v','205');view3D.href=viewerURL.href;view3D.target='_blank';view3D.rel='noopener';view3D.setAttribute('aria-label','Ver 3D · '+(m.nombre||'Diseño'));body.append(view3D);
 
     const destinations=document.createElement('div');destinations.className='ek-destinations';
     const workshopStatus=textNode('button','Taller · consultando…','ek-destination'),directionStatus=textNode('button','Dirección · consultando…','ek-destination'),thirdStatus=textNode('button','Terceros · consultando…','ek-destination'),fileStatus=textNode('button','Archivo · acciones','ek-destination');
