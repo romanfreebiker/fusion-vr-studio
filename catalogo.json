@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T07:52:18.216Z",
+  "actualizado": "2026-12-14T08:05:19.680Z",
   "modelos": [
+    {
+      "id": "prova-eskala-dir-mxmzm9px",
+      "nombre": "prova eskala dir",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/prova-eskala-dir-mxmzm9px.glb",
+      "miniatura": "miniaturas/prova-eskala-dir-mxmzm9px.jpg",
+      "bytes": 34752108,
+      "fecha": "2026-12-14T08:05:19.680Z"
+    },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
       "nombre": "puerta zona generador despiece pletinas",
