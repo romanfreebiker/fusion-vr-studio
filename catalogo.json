@@ -1,16 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T08:22:33.941Z",
+  "actualizado": "2026-12-14T08:29:55.508Z",
   "modelos": [
     {
       "id": "prova-pega-mxn081ky",
       "nombre": "prova pega",
       "categoria": "",
       "descripcion": "",
-      "archivo": "modelos/prova-pega-mxn081ky.glb",
-      "miniatura": "miniaturas/prova-pega-mxn081ky.jpg",
-      "bytes": 34769136,
-      "fecha": "2026-12-14T08:22:15.680Z"
+      "archivo": "modelos/prova-pega-mxn081ky-mxn0hubw.glb",
+      "miniatura": "miniaturas/prova-pega-mxn081ky-mxn0hubw.jpg",
+      "bytes": 34769076,
+      "fecha": "2026-12-14T08:22:15.680Z",
+      "actualizado": "2026-12-14T08:29:55.508Z"
     },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
