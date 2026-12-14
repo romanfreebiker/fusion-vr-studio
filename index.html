@@ -5045,6 +5045,44 @@ $('modelFile').addEventListener('change',fileSelected);
    window.addEventListener('message',receive);reply('LDH_GLB_READY');
  })();
 
+ // Direct local GLB handoff from LDHconnect. Loopback only; no automatic publication.
+ (function(){
+   const params=new URLSearchParams(location.hash.slice(1)), nonce=params.get('ldh-glb'), port=Number(params.get('port')), name=params.get('name')||'', localPath=params.get('path')||'';
+   if(new URLSearchParams(location.search).get('ldh_import')!=='2'||!/^[a-f0-9]{32}$/.test(nonce||'')||!Number.isInteger(port)||port<1024||port>65535||!name||name.length>200||!/[.]glb$/i.test(name))return;
+   let pending=false,loaded=false;
+   const retry=document.createElement('button');retry.type='button';retry.className='button secondary';retry.textContent='Reintentar recepción desde Fusion';retry.hidden=true;
+   $('uploadStatus').insertAdjacentElement('afterend',retry);
+   const receive=async()=>{
+     if(pending||loaded)return;
+     pending=true;retry.hidden=true;
+     nav('subir');status('uploadStatus','Recibiendo diseño desde Fusion…');
+     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),90000);
+     try{
+       if(state.busy||$('modelFile').files?.length)throw Error('Hay otra carga en curso.');
+       const response=await fetch('http://127.0.0.1:'+port+'/glb/'+nonce,{mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:abort.signal,targetAddressSpace:'loopback'});
+       if(!response.ok)throw Error('La transferencia local no está disponible.');
+       const size=Number(response.headers.get('Content-Length'));
+       if(size<20||size>75*1048576)throw Error('Tamaño de GLB no válido.');
+       const blob=await response.blob();
+       if(blob.size!==size)throw Error('Transferencia incompleta.');
+       const file=new File([blob],name,{type:'model/gltf-binary'});
+       await inspectGlb(file);
+       if(state.busy||$('modelFile').files?.length)throw Error('Hay otra carga en curso.');
+       const dt=new DataTransfer();dt.items.add(file);$('modelFile').files=dt.files;
+       $('modelTitle').value=name.replace(/[.]glb$/i,'');
+       nav('subir');await fileSelected();
+       loaded=true;retry.remove();
+       status('uploadStatus','Diseño de LDHconnect recibido. Revisa los datos y pulsa Guardar diseño en GitHub.','good');
+       history.replaceState(null,'',location.pathname);
+     }catch(error){
+       status('uploadStatus','No se pudo recibir automáticamente el GLB. Permite el acceso a la red local si el navegador lo solicita y reintenta. También puedes seleccionarlo manualmente: '+(localPath||name),'bad');
+       retry.hidden=false;
+     }finally{clearTimeout(timer);pending=false;}
+   };
+   retry.addEventListener('click',receive);
+   receive();
+ })();
+
 const drop=$('modelDrop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});drop.addEventListener('dragleave',()=>drop.classList.remove('over'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f){try{const dt=new DataTransfer();dt.items.add(f);$('modelFile').files=dt.files;fileSelected()}catch{toast('Selecciona el archivo con el botón de búsqueda',true)}}});
 $('thumbFile').addEventListener('change',()=>{if(thumbPreviewUrl)URL.revokeObjectURL(thumbPreviewUrl);const file=$('thumbFile').files?.[0];$('thumbPreview').replaceChildren();if(file){thumbPreviewUrl=URL.createObjectURL(file);const img=document.createElement('img');img.src=thumbPreviewUrl;img.alt='Portada provisional';$('thumbPreview').append(img)}else $('thumbPreview').append(textNode('span','◈','fallback'))});
 function fileToB64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('No se pudo leer el archivo.'));reader.readAsDataURL(file)})}
