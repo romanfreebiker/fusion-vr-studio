@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T10:16:19.766Z",
+  "actualizado": "2026-12-14T10:42:52.683Z",
   "modelos": [
+    {
+      "id": "aq-2-vallas-zona-generador-montaje-mxn58v81",
+      "nombre": "aq-2 vallas zona generador montaje",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/aq-2-vallas-zona-generador-montaje-mxn58v81.glb",
+      "miniatura": "miniaturas/aq-2-vallas-zona-generador-montaje-mxn58v81.jpg",
+      "bytes": 34813216,
+      "fecha": "2026-12-14T10:42:52.683Z"
+    },
     {
       "id": "montaje-vallas-zona-generador-aq-2-mxn4aqh4",
       "nombre": "MONTAJE VALLAS ZONA GENERADOR AQ-2",
