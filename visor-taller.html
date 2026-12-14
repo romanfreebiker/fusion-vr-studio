@@ -1331,6 +1331,7 @@ let model, distance=4, vrStartDistance=1.5, height=2, generation=0, lastTime=0, 
      if(!attr||attr.count<4){svg.style.display='none';return}
      const r=canvas.getBoundingClientRect(),points=[];
      selected.updateWorldMatrix(true,false);camera.updateWorldMatrix(true,false);
+     const n=selected.geometry.attributes.normal;if(n?.count){const normal=new THREE.Vector3().fromBufferAttribute(n,0).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(selected.matrixWorld));const center=new THREE.Vector3().fromBufferAttribute(attr,0).applyMatrix4(selected.matrixWorld);const toward=camera.isOrthographicCamera?camera.getWorldDirection(new THREE.Vector3()).negate():camera.getWorldPosition(new THREE.Vector3()).sub(center);if(normal.dot(toward)<=0){svg.style.display='none';return}}
      for(let i=0;i<4;i++){const p=new THREE.Vector3().fromBufferAttribute(attr,i).applyMatrix4(selected.matrixWorld).project(camera);if(!Number.isFinite(p.x)||p.z< -1||p.z>1){svg.style.display='none';return}points.push((r.left+(p.x+1)*r.width/2)+','+(r.top+(1-p.y)*r.height/2))}
      outline.setAttribute('points',points.join(' '));svg.style.display='block';
    }
@@ -1362,20 +1363,20 @@ let model, distance=4, vrStartDistance=1.5, height=2, generation=0, lastTime=0, 
    window.addEventListener('pointerdown',e=>{
      if(e.target!==canvas)return;
      pointers.add(e.pointerId);
-     if(pointers.size!==1){gesture=null;clear();return}
+     if(pointers.size!==1){gesture=null;return}
      gesture=e.button===0&&!measurement.active?{id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()}:null;
    },true);
    window.addEventListener('pointermove',e=>{
-     if(gesture?.id===e.pointerId&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>9){gesture=null;clear()}
+     if(gesture?.id===e.pointerId&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>9){gesture=null}
    },true);
    window.addEventListener('pointerup',e=>{
      if(!pointers.has(e.pointerId))return;
      const g=gesture;pointers.delete(e.pointerId);gesture=null;
      if(g&&g.id===e.pointerId&&!pointers.size&&performance.now()-g.time<650&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<=9)pick(e.clientX,e.clientY);
    },true);
-   window.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);gesture=null;clear()},true);
+   window.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);gesture=null},true);
    window.addEventListener('blur',()=>{pointers.clear();gesture=null;clear()});
-   canvas.addEventListener('wheel',clear,{passive:true});
+   // Wheel zoom and pinch do not dismiss the active reading.
    window.addEventListener('keydown',e=>{if(e.key==='Escape')clear()});
    return {clear,frame};
  })();
