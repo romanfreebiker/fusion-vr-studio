@@ -1,17 +1,7 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T07:43:32.667Z",
+  "actualizado": "2026-12-14T07:51:41.129Z",
   "modelos": [
-    {
-      "id": "prova-pegatines-mxmyu2zk",
-      "nombre": "prova pegatines",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/prova-pegatines-mxmyu2zk.glb",
-      "miniatura": "miniaturas/prova-pegatines-mxmyu2zk.jpg",
-      "bytes": 15005400,
-      "fecha": "2026-12-14T07:43:32.667Z"
-    },
     {
       "id": "zona-generador-mxixi23l",
       "nombre": "zona generador",
