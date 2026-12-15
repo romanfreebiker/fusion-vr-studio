@@ -1,7 +1,18 @@
 {
   "version": 1,
-  "actualizado": "2026-12-14T10:43:17.543Z",
+  "actualizado": "2026-12-15T05:36:21.325Z",
   "modelos": [
+    {
+      "id": "mesa-plan-6eb5bc87f14f4dbe9709264772f5904b",
+      "nombre": "mesa plan",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/mesa-plan-6eb5bc87f14f4dbe9709264772f5904b.glb",
+      "miniatura": "miniaturas/mesa-plan-6eb5bc87f14f4dbe9709264772f5904b.jpg",
+      "bytes": 932040,
+      "fecha": "2026-12-15T05:36:21.325Z",
+      "tienePlanos": true
+    },
     {
       "id": "aq-2-vallas-zona-generador-montaje-mxn58v81",
       "nombre": "aq-2 vallas zona generador montaje",
