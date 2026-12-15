@@ -28,7 +28,7 @@ async function tabletHasDesign(design, digest) {
     .some(row => row.mapValue?.fields?.design?.stringValue === design));
 }
 
-export async function handlePlanos({request, env, role, bearer, digest, reply, headers, catalogDesign}) {
+export async function handlePlanos({request, openStorage, role, bearer, digest, reply, headers, catalogDesign}) {
   const url = new URL(request.url);
   const [, , scope, design, operation, id, extra] = url.pathname.split('/');
   const method = request.method;
@@ -44,8 +44,7 @@ export async function handlePlanos({request, env, role, bearer, digest, reply, h
       return reply({error: 'Plano no disponible en este Terminal.'}, 403);
     }
   }
-  const bucket = env.PLANOS;
-  if (!bucket) return reply({error: 'Almacenamiento privado de planos sin configurar.'}, 503);
+  const bucket = await openStorage();
 
   const draftKey = design + '/draft.json';
   const publishedKey = design + '/terminal.json';
@@ -85,7 +84,16 @@ export async function handlePlanos({request, env, role, bearer, digest, reply, h
     const version = crypto.randomUUID();
     for (const plan of plans) plan.objectVersion = version;
     const keys = plans.map(plan => pdfKey(version, plan.id));
-    for (const plan of plans) await bucket.put(pdfKey(version, plan.id), await form.get(plan.id).arrayBuffer());
+    const stored = [];
+    try {
+      for (const [index, plan] of plans.entries()) {
+        await bucket.put(keys[index], await form.get(plan.id).arrayBuffer());
+        stored.push(keys[index]);
+      }
+    } catch (error) {
+      await bucket.delete(stored).catch(() => {});
+      throw error;
+    }
     if (!await saveDraft({version, model: meta.model, plans}, etag)) {
       await bucket.delete(keys).catch(() => {});
       return reply({error: 'Otro usuario cambió los planos. Vuelve a intentarlo.'}, 409);

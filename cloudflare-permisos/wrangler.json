@@ -10,11 +10,5 @@
       "database_name": "eskala-permisos",
       "database_id": "3f8f7fe5-4833-4a7e-81f7-6d1d7f4e1397"
     }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "PLANOS",
-      "bucket_name": "eskala-planos-privados"
-    }
   ]
 }
