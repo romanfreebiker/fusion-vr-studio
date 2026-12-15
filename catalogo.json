@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-15T12:36:03.337Z",
+  "actualizado": "2026-12-15T13:17:37.691Z",
   "modelos": [
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
@@ -22,16 +22,6 @@
       "bytes": 932040,
       "fecha": "2026-12-15T05:36:21.325Z",
       "tienePlanos": true
-    },
-    {
-      "id": "aq-2-vallas-zona-generador-montaje-mxn58v81",
-      "nombre": "aq-2 vallas zona generador montaje",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/aq-2-vallas-zona-generador-montaje-mxn58v81.glb",
-      "miniatura": "miniaturas/aq-2-vallas-zona-generador-montaje-mxn58v81.jpg",
-      "bytes": 34813216,
-      "fecha": "2026-12-14T10:42:52.683Z"
     },
     {
       "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
