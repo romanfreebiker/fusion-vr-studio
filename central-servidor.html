@@ -16,7 +16,7 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
 </script>
-<script src="./materiales.js?v=15"></script><script src="./github-session.js?v=1"></script><meta name="eskala-central-repository" content="https://ldh-eskala-central-pruebas.taller-mantenimiento.workers.dev/"><script src="./central-repository-client.js?v=1"></script><script src="./distribucion-central.js?v=1"></script>
+<script src="./materiales.js?v=15"></script><script src="./github-session.js?v=1"></script><meta name="eskala-central-repository" content="https://ldh-eskala-central-pruebas.taller-mantenimiento.workers.dev/"><script src="./central-repository-client.js?v=1"></script><script src="./distribucion-central.js?v=2"></script>
 <style>html[data-central-repository] [hidden]{display:none!important}</style>
 <script>
 /* Three.js
@@ -5114,8 +5114,14 @@ async function inspectGlb(file){
   const textured=(json.materials||[]).filter(m=>m.pbrMetallicRoughness?.baseColorTexture||m.normalTexture||m.occlusionTexture||m.emissiveTexture).length;
   return {nmat,nimg,textured};
 }
-const planosClient = () => import('./planos-central.js?v=1');
+const planosClient = () => import('./planos-central.js?v=2');
 let fusionDraft = null;
+
+async function centralPlansToken() {
+  const token = centralRepository ? centralRepository.token() : await FusionDistribution.centralSessionToken();
+  if (!token) throw Error('Autoriza Central para gestionar los planos.');
+  return token;
+}
 
 async function receiveFusionPlans() {
   if (new URLSearchParams(location.search).get('ldh_import') !== '3') return;
@@ -5168,7 +5174,7 @@ async function commitFusionDraft(draft, name, family) {
   form.append('meta',JSON.stringify({model:modelPath,plans}));
   for (const plan of draft.plans) form.append(plan.id,plan.pdf,plan.id+'.pdf');
   progress(20,'Guardando los planos en el almacenamiento privado…');
-  await planRequest('central',id,'upload',state.token,form);
+  await planRequest('central',id,'upload',await centralPlansToken(),form);
   progress(60,'Preparando el modelo 3D…');
   const blob = await githubRequest('POST','/git/blobs',{content:await fileToB64(draft.model),encoding:'base64'});
   const entries = [{path:modelPath,mode:'100644',type:'blob',sha:blob.sha}];
@@ -5200,9 +5206,8 @@ async function sendDesignToTablet(design) {
 }
 
 async function manageFusionPlans(model,{sendToTablet=false,update=false}={}) {
-  if(!state.token)throw Error('Autoriza Central para gestionar los planos.');
   const {planRequest,openPlan}=await planosClient();
-  const requestPlan=(resource,data)=>planRequest('central',model.id,resource,state.token,data);
+  const requestPlan=async(resource,data)=>planRequest('central',model.id,resource,await centralPlansToken(),data);
   let draft=await requestPlan('manifest');
   if(!draft.version)throw Error('Los planos no corresponden a la revisión actual del modelo 3D.');
   const published=sendToTablet?await requestPlan('manifest?vista=terminal'):null;
@@ -5296,7 +5301,7 @@ async function manageFusionPlans(model,{sendToTablet=false,update=false}={}) {
         line.append(label,rename,replace,remove);
       }
       const view=textNode('button','Ver PDF','button secondary small');
-      view.onclick=()=>openPlan('central',model.id,plan,state.token).catch(error=>{feedback.textContent=error.message;});
+      view.onclick=()=>openPlan('central',model.id,plan,centralPlansToken).catch(error=>{feedback.textContent=error.message;});
       line.append(view);
       list.append(line);
     }

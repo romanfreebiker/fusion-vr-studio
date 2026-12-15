@@ -21,7 +21,8 @@ export async function openPlan(scope, design, plan, token, preview = false) {
   if (!windowForPdf) throw Error('Permite ventanas emergentes para abrir el plano.');
   windowForPdf.opener = null;
   try {
-    const file = await planRequest(scope, design, 'pdf/' + plan.id + (preview ? '?vista=terminal' : ''), token);
+    const bearer = typeof token === 'function' ? await token() : token;
+    const file = await planRequest(scope, design, 'pdf/' + plan.id + (preview ? '?vista=terminal' : ''), bearer);
     if (file.type !== 'application/pdf') throw Error('El archivo recibido no es PDF.');
     const url = URL.createObjectURL(file);
     windowForPdf.location.replace(url);

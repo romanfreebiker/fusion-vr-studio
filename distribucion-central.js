@@ -43,6 +43,7 @@
    const password=await askCentralPassword();if(!password)throw Error('Autorización cancelada');const result=await permission('/login',{password});put(centralKey,result.token);
  }
  async function centralLogin(){return ensureCentral(true)}
+ async function centralSessionToken(){await ensureCentral();return centralBearer()}
  function directionUrl(token){const u=new URL('direccion.html',location.href);u.searchParams.set('v','179');u.hash='direccion='+token;return u.href}
  async function savedDirectionLink(){await ensureCentral(false);const token=get(directionKey);if(!/^[a-f0-9]{64}$/.test(token))throw Error('No hay enlace privado guardado en este navegador. Recupera el enlace original o configura uno nuevo expresamente.');try{const result=await permission('/session',undefined,'direction');if(result.role!=='direction')throw Object.assign(Error('Enlace privado no válido'),{status:403});}catch(e){if(e.status===403){put(directionKey,'');throw Error('El enlace privado guardado ya no está autorizado. Recupera el vigente o configura uno nuevo.')}throw e}return directionUrl(token)}
  async function newDirectionLink(){await centralLogin();const result=await permission('/direction/rotate',{},'central');if(!/^[a-f0-9]{64}$/.test(result.token))throw Error('El servidor no devolvió un enlace válido');put(directionKey,result.token);return directionUrl(result.token)}
@@ -479,5 +480,5 @@
    window.addEventListener('focus',check);
    window.addEventListener('pageshow',check);
  }
- window.FusionDistribution={version:198,whatsappUrl,copyPreparedMessage,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
+ window.FusionDistribution={version:198,whatsappUrl,copyPreparedMessage,directionDeviceRequest,directionDeviceStatus,directionDevices,directionDeviceAction,deviceServiceReady,activatePermissions,savedDirectionLink,newDirectionLink,revokeDirectionLink,centralLogin,centralSessionToken,permissionsLive,demo:false,publicFiles:true,configureAdmin,configureStoredAdmin,authorizeDirectionShare,list,send,setStatus,viewer,share,shareWhatsApp,shareEmail,listThirdParty,thirdPartySettings,setThirdPartyTtlHours,createThirdPartyAccess,setThirdPartyStatus,deleteThirdPartyAccess,deactivateThirdPartyAccess,loadViewer,watchViewer,refreshInterval,migrateLegacyDirectionHidden};
 })();
