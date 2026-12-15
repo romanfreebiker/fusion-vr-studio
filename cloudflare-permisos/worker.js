@@ -1,6 +1,6 @@
 // ESKALA permission service. Credentials are never stored in public GitHub files.
 import tallerCard from './taller-card.js';
-import {handlePlanos} from './planos.js';
+import {handlePlanos, publishedDirectionPlans, selectPlanManifest, validPlanIds} from './planos.js';
 import {planStorage, PlanStorageFull} from './planos-storage.js';
 const origin='https://romanfreebiker.github.io';
 const raw='https://raw.githubusercontent.com/romanfreebiker/fusion-vr-studio/main/';
@@ -11,6 +11,7 @@ const schema=[
 'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
 'CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, designId TEXT NOT NULL, origin TEXT NOT NULL, recipient TEXT, channel TEXT, tokenHash TEXT UNIQUE NOT NULL, createdAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, revokedAt INTEGER)',
 'CREATE INDEX IF NOT EXISTS shares_design ON shares(designId,origin)',
+'CREATE TABLE IF NOT EXISTS share_plan_manifests (id TEXT PRIMARY KEY, manifest TEXT NOT NULL)',
 'CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)',
 'CREATE TABLE IF NOT EXISTS hidden (designId TEXT PRIMARY KEY, revision TEXT NOT NULL)',
 'CREATE TABLE IF NOT EXISTS pending_send (id TEXT PRIMARY KEY, hours REAL NOT NULL, deadline INTEGER NOT NULL)',
@@ -86,7 +87,7 @@ export default {async fetch(request,env){
  try{
  if(!env.DB||!env.ADMIN_SECRET||!env.DIRECTOR_SECRET)return reply({error:'Configuración incompleta'},503);
  if(await equal(env.ADMIN_SECRET,env.DIRECTOR_SECRET))return reply({error:'Claves deben ser diferentes'},503);
- if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:202,ready:!!active,database:true})}
+ if(path==='/health'&&method==='GET'){await env.DB.prepare('SELECT 1').first();await env.DB.batch(schema.map(s=>env.DB.prepare(s)));const active=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();return reply({service:'eskala-permisos',version:203,ready:!!active,database:true})}
  await env.DB.batch(schema.map(s=>env.DB.prepare(s)));
  if(method==='GET'&&/^\/open\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(path)){
  const token=path.slice('/open/'.length),r=await env.DB.prepare('SELECT * FROM shares WHERE tokenHash=? AND revokedAt IS NULL AND expiresAt>?').bind(await hash(token),Date.now()).first();
@@ -95,9 +96,10 @@ export default {async fetch(request,env){
  const [m,manifest]=await Promise.all([catalogDesign(r.designId),jsonFile('social/shares.json').catch(()=>null)]);
  if(!m)return retired();
  const entry=manifest?.designs?.[r.designId];const short=entry?.shortPath;
- const validPath=typeof short==='string'&&/^s\/[a-z2-7]{8}\/$/.test(short);
+ const includesPlans=await env.DB.prepare('SELECT 1 FROM share_plan_manifests WHERE id=?').bind(r.id).first();
+ const validPath=!includesPlans&&typeof short==='string'&&/^s\/[a-z2-7]{8}\/$/.test(short);
  const target=new URL(validPath?short:'visor.html',pages);
- if(validPath)target.hash='share='+token;else{target.searchParams.set('modo','presentacion');target.searchParams.set('diseno',r.designId);target.searchParams.set('acceso','invitado');target.searchParams.set('share',token);}
+ if(validPath)target.hash='share='+token;else{target.searchParams.set('modo','presentacion');target.searchParams.set('diseno',r.designId);target.searchParams.set('acceso','invitado');target.searchParams.set('share',token);if(includesPlans)target.searchParams.set('v','206');}
  const image=cardPublic;
  const title=esc('ESKALA · Visor 3D'),dest=esc(target.href);
  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta property="og:title" content="'+title+'"><meta property="og:description" content="Acceso temporal · '+esc(m.nombre||'Diseño interactivo')+'"><meta property="og:image" content="'+esc(image)+'"><meta property="og:image:secure_url" content="'+esc(image)+'"><meta property="og:url" content="'+esc(url.origin+path)+'"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="960"><meta property="og:image:height" content="540"><meta property="og:type" content="website"><meta property="og:site_name" content="ESKALA Studio"><meta name="twitter:card" content="summary_large_image"><title>'+title+' · ESKALA Studio</title></head><body style="background:#151e26;color:white;font:16px system-ui;text-align:center;padding:30px"><p>Abriendo ESKALA Studio…</p><a id="open" style="color:#8ee9fd" href="'+dest+'">Abrir diseño 3D</a><script>location.replace(document.getElementById("open").href)</script></body></html>';
@@ -108,10 +110,24 @@ export default {async fetch(request,env){
  const bh=bearer?await hash(bearer):'';const session=bh?await env.DB.prepare('SELECT hash FROM sessions WHERE hash=? AND expires>?').bind(bh,Date.now()).first():null;
  const device=bh?await env.DB.prepare('SELECT id FROM direction_devices WHERE hash=? AND approved IS NOT NULL AND revoked IS NULL').bind(bh).first():null;
  const role=session?'central':(device||bearer&&key&&bh===key.value)?'direction':null;
+ const directionDesign=async id=>{
+   const [distribution,hidden]=await Promise.all([jsonFile('distribucion.json'),
+     env.DB.prepare('SELECT revision FROM hidden WHERE designId=?').bind(id).first()]);
+   return distribution.modelos.find(m=>m.id===id&&m.status==='active'&&hidden?.revision!==String(m.updated||''));
+ };
+ const activeShare=async (design,digest)=>env.DB.prepare(
+   'SELECT id FROM shares WHERE designId=? AND tokenHash=? AND revokedAt IS NULL AND expiresAt>? AND NOT EXISTS (SELECT 1 FROM pending_send p WHERE p.id=shares.id)'
+ ).bind(design,digest,Date.now()).first();
+ const guestPlans=async (design,digest)=>{
+   const share=await activeShare(design,digest);
+   if(!share)return null;
+   const stored=await env.DB.prepare('SELECT manifest FROM share_plan_manifests WHERE id=?').bind(share.id).first();
+   return {manifest:stored&&JSON.parse(stored.manifest)};
+ };
  if(path.startsWith('/planos/')){
    try {
      return await handlePlanos({
-       request,openStorage:()=>planStorage(env.DB),role,bearer,digest:bh,reply,headers,catalogDesign
+       request,openStorage:()=>planStorage(env.DB),role,bearer,digest:bh,reply,headers,catalogDesign,directionDesign,guestPlans
      });
    } catch (error) {
      if(error instanceof PlanStorageFull)return reply({error:error.message},507);
@@ -197,8 +213,9 @@ export default {async fetch(request,env){
  const initialized=await env.DB.prepare("SELECT value FROM settings WHERE key='legacy_imported'").first();if(!initialized)return reply({error:'Migración pendiente'},503);
  if(path==='/verify'&&method==='POST'){
  if(typeof body.token!=='string'||body.token.length>128)return reply({valid:false});
- const r=await env.DB.prepare('SELECT * FROM shares WHERE designId=? AND tokenHash=? AND revokedAt IS NULL AND expiresAt>? AND NOT EXISTS (SELECT 1 FROM pending_send p WHERE p.id=shares.id)').bind(String(body.designId||''),await hash(body.token),Date.now()).first();
- return reply({valid:!!r&&!!(await catalogDesign(r.designId))});
+ const design=String(body.designId||'');
+ const r=await activeShare(design,await hash(body.token));
+ return reply({valid:!!r&&!!(await catalogDesign(design))});
  }
  if(!role)return reply({error:'Acceso denegado'},403);
  if(path==='/shares/list'&&method==='POST'){
@@ -209,13 +226,30 @@ export default {async fetch(request,env){
  if(path==='/shares/create'&&method==='POST'){
  const designId=String(body.designId||''),hours=Number(body.hours);
  if(!designId||!Number.isFinite(hours)||hours<1||hours>720)return reply({error:'Datos no válidos'},400);
- if(!await catalogDesign(designId))return reply({error:'Diseño no disponible'},404);
- if(role==='direction'){const d=await jsonFile('distribucion.json');const h=await env.DB.prepare('SELECT revision FROM hidden WHERE designId=?').bind(designId).first();if(!d.modelos.some(m=>m.id===designId&&m.status==='active'&&(!h||h.revision!==String(m.updated||''))))return reply({error:'Diseño no autorizado'},403)}
+ const model=await catalogDesign(designId);
+ if(!model)return reply({error:'Diseño no disponible'},404);
+ const direction=role==='direction'?await directionDesign(designId):null;
+ if(role==='direction'&&!direction)return reply({error:'Diseño no autorizado'},403);
+ let planManifest;
+ if(body.planSelection!==undefined){
+   const selection=body.planSelection;
+   if(!selection||!validPlanIds(selection.ids))return reply({error:'Selección de planos no válida'},400);
+   if(selection.ids.length){
+     const storage=await planStorage(env.DB);
+     const source=direction?await publishedDirectionPlans(storage,designId,direction.planPublication)
+       :(await storage.get(designId+'/draft.json'))?.json();
+     planManifest=selectPlanManifest(source,model,selection);
+     if(!planManifest)return reply({error:'Los planos disponibles cambiaron. Vuelve a abrir la selección.'},409);
+   }
+ }
  const token=shortToken(),now=Date.now(),id=crypto.randomUUID(),recipient=String(body.recipient||'').slice(0,80),channel=String(body.channel||'link').slice(0,20);
  const draft=body.pending===true;
  const row={id,designId,origin:role,recipient,channel,createdAt:now,expiresAt:now+(draft?24:hours)*3600000,revokedAt:null};
  const insert=env.DB.prepare('INSERT INTO shares VALUES(?,?,?,?,?,?,?,?,NULL)').bind(id,designId,role,recipient,channel,await hash(token),now,row.expiresAt);
- if(draft)await env.DB.batch([insert,env.DB.prepare('INSERT INTO pending_send VALUES(?,?,?)').bind(id,hours,row.expiresAt)]);else await insert.run();
+ const statements=[insert];
+ if(draft)statements.push(env.DB.prepare('INSERT INTO pending_send VALUES(?,?,?)').bind(id,hours,row.expiresAt));
+ if(planManifest)statements.push(env.DB.prepare('INSERT INTO share_plan_manifests VALUES(?,?)').bind(id,JSON.stringify(planManifest)));
+ await env.DB.batch(statements);
  return reply({access:view(row),pending:draft,token,shortUrl:url.origin+'/'+token});
  }
  if(path==='/shares/confirm'&&method==='POST'){

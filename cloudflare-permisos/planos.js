@@ -4,6 +4,22 @@ const maxJob = 40 * 1024 * 1024;
 const planId = /^[a-f0-9]{32}$/;
 const rootId = /^[A-Za-z0-9_-]{1,120}$/;
 
+const publicationId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
+export const validPlanIds = ids => Array.isArray(ids) && ids.length <= 12 &&
+  ids.every(id => typeof id === 'string' && planId.test(id)) && new Set(ids).size === ids.length;
+
+export async function publishedDirectionPlans(storage, design, publication) {
+  if (!publicationId.test(publication || '')) return null;
+  return (await storage.get(design + '/direction-' + publication + '.json'))?.json();
+}
+
+export function selectPlanManifest(manifest, model, selection) {
+  if (!manifest || manifest.model !== model?.archivo || manifest.version !== selection.version) return null;
+  const plans = manifest.plans.filter(plan => selection.ids.includes(plan.id));
+  return plans.length === selection.ids.length ? {...manifest, plans} : null;
+}
+
 function validPlanDetails(plan) {
   return typeof plan?.name === 'string' && plan.name.trim() && plan.name.length <= 160 &&
     Number.isInteger(plan.revision) && plan.revision >= 1;
@@ -28,13 +44,13 @@ async function tabletHasDesign(design, digest) {
     .some(row => row.mapValue?.fields?.design?.stringValue === design));
 }
 
-export async function handlePlanos({request, openStorage, role, bearer, digest, reply, headers, catalogDesign}) {
+export async function handlePlanos({request, openStorage, role, bearer, digest, reply, headers, catalogDesign, directionDesign, guestPlans}) {
   const url = new URL(request.url);
   const [, , scope, design, operation, id, extra] = url.pathname.split('/');
   const method = request.method;
-  if (extra !== undefined || !['central', 'terminal'].includes(scope) || !rootId.test(design || '') ||
+  if (extra !== undefined || !['central', 'terminal', 'direction', 'guest'].includes(scope) || !rootId.test(design || '') ||
       (operation === 'pdf' ? !planId.test(id || '') : id !== undefined) ||
-      !['manifest', 'pdf', 'publish', 'upload', 'edit'].includes(operation)) {
+      !['manifest', 'pdf', 'publish', 'publish-direction', 'upload', 'edit'].includes(operation)) {
     return reply({error: 'Ruta de planos no válida.'}, 404);
   }
   if (scope === 'central' && role !== 'central') return reply({error: 'Acceso de Central requerido.'}, 403);
@@ -43,6 +59,23 @@ export async function handlePlanos({request, openStorage, role, bearer, digest, 
         !/^[a-f0-9]{48}$/.test(bearer) || !await tabletHasDesign(design, digest)) {
       return reply({error: 'Plano no disponible en este Terminal.'}, 403);
     }
+  }
+  if (scope === 'direction' || scope === 'guest') {
+    if (method !== 'GET' || !['manifest', 'pdf'].includes(operation)) {
+      return reply({error: 'Método no permitido.'}, 405);
+    }
+    let manifest;
+    if (scope === 'direction') {
+      if (!['direction', 'central'].includes(role)) return reply({error: 'Acceso de Dirección requerido.'}, 403);
+      const entry = await directionDesign(design);
+      if (!entry) return reply({error: 'Diseño no disponible en Dirección.'}, 403);
+      manifest = await publishedDirectionPlans(await openStorage(), design, entry.planPublication);
+    } else {
+      const guest = /^[A-Za-z0-9_-]{16,128}$/.test(bearer) && await guestPlans(design, digest);
+      if (!guest) return reply({error: 'Acceso a terceros no disponible.'}, 403);
+      manifest = guest.manifest;
+    }
+    return readPlanResponse({design, operation, id, manifest, openStorage, catalogDesign, reply, headers});
   }
   const bucket = await openStorage();
 
@@ -150,6 +183,19 @@ export async function handlePlanos({request, openStorage, role, bearer, digest, 
     }
     return reply({version, plans: visiblePlans(plans)});
   }
+  if (scope === 'central' && method === 'POST' && operation === 'publish-direction') {
+    const input = await request.json();
+    if (!publicationId.test(input?.publication || '') || !validPlanIds(input.ids) || !input.ids.length) {
+      return reply({error: 'Selección de planos no válida.'}, 400);
+    }
+    const [draft, model] = await Promise.all([readManifest(draftKey), catalogDesign(design)]);
+    const selection = selectPlanManifest(draft, model, input);
+    if (!selection) return reply({error: 'Los planos cambiaron. Abre otra vez la ficha.'}, 409);
+    const saved = await bucket.put(design + '/direction-' + input.publication + '.json', JSON.stringify(selection),
+      {onlyIf: {etagDoesNotMatch: '*'}});
+    if (!saved) return reply({error: 'El envío ya existe. Vuelve a abrir la ficha.'}, 409);
+    return reply({ok: true});
+  }
   if (scope === 'central' && method === 'POST' && operation === 'publish') {
     const [draft, model, input] = await Promise.all([readManifest(draftKey), catalogDesign(design), request.json()]);
     if (!draft || draft.model !== model?.archivo || !Array.isArray(input?.ids) || input.ids.length > 12) {
@@ -175,13 +221,17 @@ export async function handlePlanos({request, openStorage, role, bearer, digest, 
   if (scope === 'terminal' && manifest?.plans.length && manifest.terminalHash !== digest) {
     return reply({error: 'Los planos no están autorizados para este Terminal.'}, 403);
   }
-  const model = await catalogDesign(design);
+  return readPlanResponse({design, operation, id, manifest, openStorage: async () => bucket, catalogDesign, reply, headers});
+}
+
+async function readPlanResponse({design, operation, id, manifest, openStorage, catalogDesign, reply, headers}) {
+  const model = manifest && await catalogDesign(design);
   const matching = manifest && manifest.model === model?.archivo;
   const plans = matching ? manifest.plans : [];
   if (operation === 'manifest') return reply({plans: visiblePlans(plans), version: matching ? manifest.version : null});
   const plan = plans.find(item => item.id === id);
   if (!plan) return reply({error: 'Plano no disponible.'}, 404);
-  const pdf = await bucket.get(pdfKey(plan.objectVersion || manifest.version, id));
+  const pdf = await (await openStorage()).get(design + '/' + (plan.objectVersion || manifest.version) + '/' + id + '.pdf');
   if (!pdf) return reply({error: 'Plano no disponible.'}, 404);
   return new Response(pdf.body, {headers: {
     ...headers, 'Content-Type': 'application/pdf', 'Content-Length': String(pdf.size),
