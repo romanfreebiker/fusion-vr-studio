@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-15T05:36:21.325Z",
+  "actualizado": "2026-12-15T12:28:07.009Z",
   "modelos": [
+    {
+      "id": "zona-generador-remates-faltantes-mxoog0sl",
+      "nombre": "zona generador remates faltantes",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/zona-generador-remates-faltantes-mxoog0sl.glb",
+      "miniatura": "miniaturas/zona-generador-remates-faltantes-mxoog0sl.jpg",
+      "bytes": 41540620,
+      "fecha": "2026-12-15T12:28:07.009Z"
+    },
     {
       "id": "mesa-plan-6eb5bc87f14f4dbe9709264772f5904b",
       "nombre": "mesa plan",
