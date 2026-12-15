@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "actualizado": "2026-12-15T12:28:07.009Z",
+  "actualizado": "2026-12-15T12:36:03.337Z",
   "modelos": [
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
       "nombre": "zona generador remates faltantes",
-      "categoria": "",
+      "categoria": "Estructuras",
       "descripcion": "",
       "archivo": "modelos/zona-generador-remates-faltantes-mxoog0sl.glb",
       "miniatura": "miniaturas/zona-generador-remates-faltantes-mxoog0sl.jpg",
