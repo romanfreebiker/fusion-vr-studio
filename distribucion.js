@@ -265,15 +265,16 @@
    const label=channel==='whatsapp'?'WhatsApp':channel==='email'?'Correo':'Enlace';
    return label+' · '+date+' '+time;
  }
- async function createThirdPartyAccess(designId,recipient='',contact='',channel='link',ttlHours=24,origin='central',pendingSend=false){
+ async function createThirdPartyAccess(designId,recipient='',contact='',channel='link',ttlHours=24,origin='central',pendingSend=false,planSelection){
    if(await permissionsLive()){
      const role=origin==='direction'?'direction':'central';if(role==='central')await centralLogin();
-     const health=await permission('/health');if(Number(health.version)<(pendingSend?165:164))throw Error('El servicio de enlaces cortos todavía se está actualizando. Actualiza ESKALA e inténtalo de nuevo.');
-     const data=await permission('/shares/create',{designId,recipient:recipient||automaticRecipient(channel),channel,hours:ttlHours,pending:pendingSend},role);
+     const health=await permission('/health');if(Number(health.version)<(planSelection?.ids.length?203:pendingSend?165:164))throw Error('El servicio de enlaces cortos todavía se está actualizando. Actualiza ESKALA e inténtalo de nuevo.');
+     const data=await permission('/shares/create',{designId,recipient:recipient||automaticRecipient(channel),channel,hours:ttlHours,pending:pendingSend,planSelection},role);
      if(typeof data.shortUrl!=='string'||!data.shortUrl.startsWith(service+'/')||!/^https:\/\/eskala-permisos\.taller-mantenimiento\.workers\.dev\/(?:[A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{22})$/.test(data.shortUrl))throw Error('El servidor no ha devuelto un enlace corto válido.');
      if(pendingSend&&!data.pending)throw Error('El servidor no ha confirmado la preparación del envío.');
      return {access:data.access,url:publicShareOrigin+new URL(data.shortUrl).pathname};
    }
+   if(planSelection?.ids.length)throw Error('El servicio de planos para terceros no está disponible.');
    if(pendingSend)throw Error('El servicio de confirmación de envíos no está disponible.');
    if(origin==='direction'&&!adminToken())throw Error('El servicio de autorización de Dirección todavía no está configurado.');
    const clean=String(recipient||automaticRecipient(channel)).trim().slice(0,80);
@@ -383,12 +384,12 @@
    clearHidden();
    return ids.length;
  }
- function viewer(id,role){const u=new URL('visor.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('diseno',id);u.searchParams.set('acceso',role);u.searchParams.set('v','178');return u}
+ function viewer(id,role){const u=new URL('visor.html',location.href);u.searchParams.set('modo','presentacion');u.searchParams.set('diseno',id);u.searchParams.set('acceso',role);u.searchParams.set('v','206');return u}
  async function authorizeDirectionShare(id,hours=24){
    return createThirdPartyAccess(id,'Enlace reutilizable autorizado por Central','','preapproved',hours,'direction');
  }
- async function share(id,origin='central',hours=24,recipient=''){
-   return (await createThirdPartyAccess(id,recipient,'', 'link',hours,origin)).url;
+ async function share(id,origin='central',hours=24,recipient='',planSelection){
+   return (await createThirdPartyAccess(id,recipient,'', 'link',hours,origin,false,planSelection)).url;
  }
  const pendingWhatsAppKey='eskala-whatsapp-pending-v181';
  function pendingWhatsApp(){try{return JSON.parse(localStorage.getItem(pendingWhatsAppKey)||'{}')||{}}catch{return {}}}
@@ -437,11 +438,11 @@
      panel.append(title,details,note,open,confirm,cancel,feedback);overlay.append(panel);document.body.append(overlay);open.focus();
    });
  }
- async function prepareConfirmedShare(id,name,ttlHours=24,origin='central',recipient='',channel='whatsapp'){
+ async function prepareConfirmedShare(id,name,ttlHours=24,origin='central',recipient='',channel='whatsapp',planSelection){
    const role=origin==='direction'?'direction':'central';
    const previous=pendingWhatsApp()[role];if(previous)return whatsappDialog(previous);
    try{localStorage.setItem(pendingWhatsAppKey,JSON.stringify(pendingWhatsApp()))}catch{throw Error('Activa el almacenamiento del navegador para poder recuperar el envío pendiente.')}
-   const {url,access}=await createThirdPartyAccess(id,recipient,'',channel,ttlHours,origin,true);
+   const {url,access}=await createThirdPartyAccess(id,recipient,'',channel,ttlHours,origin,true,planSelection);
    const target=confirmedShareTarget({channel,name,url});
    const item={role,id,channel,name:name||'Diseño 3D',recipient:access.recipient||recipient,hours:ttlHours,url,target,accessId:access.id};
    try{savePendingWhatsApp(role,item)}catch(e){try{await permission('/shares/revoke',{id:access.id},role)}catch{}throw Error('No se pudo guardar el envío pendiente. Vuelve a intentarlo.')}
@@ -449,8 +450,8 @@
  }
  function restoreWhatsApp(){if(document.hidden||whatsappOverlay)return;const role=currentWhatsAppRole();if(!role)return;const item=pendingWhatsApp()[role];if(item&&item.role===role&&item.accessId)whatsappDialog(item);}
  window.addEventListener('pageshow',restoreWhatsApp);window.addEventListener('focus',restoreWhatsApp);document.addEventListener('visibilitychange',restoreWhatsApp);document.addEventListener('DOMContentLoaded',restoreWhatsApp);
- async function shareWhatsApp(id,name,ttlHours=24,origin='central',recipient=''){return prepareConfirmedShare(id,name,ttlHours,origin,recipient,'whatsapp');}
- async function shareEmail(id,name,origin='central',hours=24,recipient=''){return prepareConfirmedShare(id,name,hours,origin,recipient,'email');}
+ async function shareWhatsApp(id,name,ttlHours=24,origin='central',recipient='',planSelection){return prepareConfirmedShare(id,name,ttlHours,origin,recipient,'whatsapp',planSelection);}
+ async function shareEmail(id,name,origin='central',hours=24,recipient='',planSelection){return prepareConfirmedShare(id,name,hours,origin,recipient,'email',planSelection);}
  async function activeViewerDesign(access,id,shareSecret=''){
    if(!['director','director-preview','invitado','demo-invitado'].includes(access))throw Error('Acceso no válido');
    if(access==='director'||access==='director-preview'){try{return (await list(access,true)).find(m=>m.id===id&&m.status==='active')||null}catch(e){if(e.status===403)return null;throw e}}

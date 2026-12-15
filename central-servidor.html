@@ -16,7 +16,7 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
 </script>
-<script src="./materiales.js?v=15"></script><script src="./github-session.js?v=1"></script><meta name="eskala-central-repository" content="https://ldh-eskala-central-pruebas.taller-mantenimiento.workers.dev/"><script src="./central-repository-client.js?v=1"></script><script src="./distribucion-central.js?v=2"></script>
+<script src="./materiales.js?v=15"></script><script src="./github-session.js?v=1"></script><meta name="eskala-central-repository" content="https://ldh-eskala-central-pruebas.taller-mantenimiento.workers.dev/"><script src="./central-repository-client.js?v=1"></script><script src="./distribucion-central.js?v=3"></script>
 <style>html[data-central-repository] [hidden]{display:none!important}</style>
 <script>
 /* Three.js
@@ -4176,12 +4176,13 @@ const humanSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?Math.round(n/
 const safeName=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50)||'diseno';
 const textNode=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el};
 function toast(message,bad=false){const t=$('toast');t.textContent=message;t.className='toast'+(bad?' bad':'');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>t.classList.add('hidden'),5000)}
-function askShareDetails(){
+async function askShareDetails(model){
+  const picker = model.tienePlanos ? await centralPlanPicker(model) : null;
   return new Promise(resolve=>{
     const overlay=document.createElement('div');
     Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'100000',background:'#07101bd9',display:'grid',placeItems:'center',padding:'18px'});
     const box=document.createElement('div');
-    Object.assign(box.style,{width:'min(420px,92vw)',background:'#142236',border:'1px solid #42607d',borderRadius:'14px',padding:'18px',color:'#eef7ff',boxShadow:'0 18px 55px #0008',font:'14px system-ui'});
+    Object.assign(box.style,{width:'min(420px,92vw)',maxHeight:'90vh',overflow:'auto',background:'#142236',border:'1px solid #42607d',borderRadius:'14px',padding:'18px',color:'#eef7ff',boxShadow:'0 18px 55px #0008',font:'14px system-ui'});
     const title=document.createElement('h3');title.textContent='Compartir con terceros';title.style.margin='0 0 14px';
     const nameLabel=document.createElement('label');nameLabel.textContent='Nombre del destinatario (opcional)';Object.assign(nameLabel.style,{display:'grid',gap:'6px'});
     const name=document.createElement('input');name.type='text';name.maxLength=80;name.placeholder='Ej. Juan, Proveedor, Cliente…';
@@ -4196,8 +4197,8 @@ function askShareDetails(){
     for(const b of [cancel,send])Object.assign(b.style,{padding:'9px 12px',borderRadius:'8px',border:'1px solid #4a6380',background:'#18304a',color:'#fff',cursor:'pointer'});
     function close(value){overlay.remove();resolve(value)}
     cancel.onclick=()=>close(null);overlay.onclick=e=>{if(e.target===overlay)close(null)};
-    send.onclick=()=>{const raw=String(hours.value||'').trim();const value=raw?Number(raw.replace(',','.')):24;if(!Number.isFinite(value)||value<1||value>720){toast('Introduce un tiempo entre 1 hora y 720 horas.',true);hours.focus();return}close({recipient:String(name.value||'').trim().slice(0,80),hours:value});};
-    actions.append(cancel,send);box.append(title,nameLabel,timeLabel,note,actions);overlay.append(box);document.body.append(overlay);name.focus();
+    send.onclick=()=>{const raw=String(hours.value||'').trim();const value=raw?Number(raw.replace(',','.')):24;if(!Number.isFinite(value)||value<1||value>720){toast('Introduce un tiempo entre 1 hora y 720 horas.',true);hours.focus();return}close({recipient:String(name.value||'').trim().slice(0,80),hours:value,planSelection:picker?.selection()});};
+    actions.append(cancel,send);box.append(title,nameLabel,timeLabel,note);if(picker)box.append(picker.fieldset);box.append(actions);overlay.append(box);document.body.append(overlay);name.focus();
   });
 }
 function status(id,message,type){const e=$(id);e.textContent=message;e.className='status show'+(type?' '+type:'')}
@@ -4878,13 +4879,13 @@ function render(){
     }
     const shareActions=[
       ['Copiar enlace',async()=>{
-        const details=await askShareDetails();if(!details)return;const url=await FusionDistribution.share(m.id,'central',details.hours,details.recipient);
+        const details=await askShareDetails(m);if(!details)return;const url=await FusionDistribution.share(m.id,'central',details.hours,details.recipient,details.planSelection);
         try{await navigator.clipboard.writeText(url);toast('Enlace individual copiado');}
         catch{prompt('Enlace individual',url)}
         await updateThirdPartyAccesses();
       }],
-      ['WhatsApp',async()=>{const details=await askShareDetails();if(!details)return;await FusionDistribution.shareWhatsApp(m.id,m.nombre,details.hours,'central',details.recipient);await updateThirdPartyAccesses()}],
-      ['Correo',async()=>{const details=await askShareDetails();if(!details)return;await FusionDistribution.shareEmail(m.id,m.nombre,'central',details.hours,details.recipient);await updateThirdPartyAccesses()}]
+      ['WhatsApp',async()=>{const details=await askShareDetails(m);if(!details)return;await FusionDistribution.shareWhatsApp(m.id,m.nombre,details.hours,'central',details.recipient,details.planSelection);await updateThirdPartyAccesses()}],
+      ['Correo',async()=>{const details=await askShareDetails(m);if(!details)return;await FusionDistribution.shareEmail(m.id,m.nombre,'central',details.hours,details.recipient,details.planSelection);await updateThirdPartyAccesses()}]
     ];
     const shareButtons=shareActions.map(([label,action])=>{
       const button=textNode('button',label,'button secondary small');button.type='button';
@@ -4905,7 +4906,7 @@ function render(){
       }
     }
     const updateDistribution=async()=>{try{const d=(await FusionDistribution.list('admin',true)).find(x=>x.id===m.id);displayDistribution(d)}catch(e){dest(directionStatus,'unknown','Dirección · no comprobado');distribution.textContent='Distribución: '+e.message}};
-    send.onclick=async()=>{send.disabled=true;try{await FusionDistribution.send(m);toast('Diseño enviado a dirección');await updateDistribution()}catch(e){toast(e.message,true);send.disabled=false}};
+    send.onclick=async()=>{send.disabled=true;try{if(!await sendDesignToDirection(m))return;toast('Diseño enviado a Dirección');await updateDistribution()}catch(e){toast(e.message,true)}finally{send.disabled=false}};
     revoke.onclick=async()=>{try{await FusionDistribution.setStatus(m.id,'inactive','admin');await updateDistribution()}catch(e){toast(e.message,true)}};
     if(state.token)updateDistribution();
     distribution.onclick=updateDistribution;distribution.style.cursor='pointer';
@@ -5114,13 +5115,37 @@ async function inspectGlb(file){
   const textured=(json.materials||[]).filter(m=>m.pbrMetallicRoughness?.baseColorTexture||m.normalTexture||m.occlusionTexture||m.emissiveTexture).length;
   return {nmat,nimg,textured};
 }
-const planosClient = () => import('./planos-central.js?v=2');
+const planosClient = () => import('./planos-central.js?v=3');
 let fusionDraft = null;
 
 async function centralPlansToken() {
   const token = centralRepository ? centralRepository.token() : await FusionDistribution.centralSessionToken();
   if (!token) throw Error('Autoriza Central para gestionar los planos.');
   return token;
+}
+
+async function centralPlanPicker(model) {
+  const client = await planosClient();
+  const manifest = await client.planRequest('central', model.id, 'manifest', await centralPlansToken());
+  return manifest.plans.length ? client.planPicker(manifest) : null;
+}
+
+async function sendDesignToDirection(model) {
+  if (!model.tienePlanos) {
+    await FusionDistribution.send(model);
+    return true;
+  }
+  const client = await planosClient();
+  const token = await centralPlansToken();
+  const manifest = await client.planRequest('central', model.id, 'manifest', token);
+  const selection = manifest.plans.length ? await client.choosePlans(manifest, 'Enviar a Dirección · ' + model.nombre) : {ids:[]};
+  if (!selection) return false;
+  const publication = selection.ids.length ? crypto.randomUUID() : '';
+  if (publication) {
+    await client.planRequest('central', model.id, 'publish-direction', token, {...selection,publication});
+  }
+  await FusionDistribution.send(model,publication);
+  return true;
 }
 
 async function receiveFusionPlans() {
@@ -5210,12 +5235,11 @@ async function manageFusionPlans(model,{sendToTablet=false,update=false}={}) {
   const requestPlan=async(resource,data)=>planRequest('central',model.id,resource,await centralPlansToken(),data);
   let draft=await requestPlan('manifest');
   if(!draft.version)throw Error('Los planos no corresponden a la revisión actual del modelo 3D.');
-  const published=sendToTablet?await requestPlan('manifest?vista=terminal'):null;
   const dialog=document.createElement('dialog');
   dialog.className='panel';
   const heading=textNode('h3',(sendToTablet?'Enviar a Terminal · ':'Planos · ')+model.nombre);
   const description=textNode('p',sendToTablet
-    ? 'El diseño 3D se envía con los planos marcados.'
+    ? 'Marca los planos que quieres enviar. Si dejas todos desmarcados, Terminal solo tendrá el diseño 3D.'
     : 'Abre, añade o corrige los planos de esta ficha. Taller conserva la selección que ya publicaste.','muted');
   const feedback=textNode('p','','muted');
   feedback.setAttribute('role','status');
@@ -5278,7 +5302,7 @@ async function manageFusionPlans(model,{sendToTablet=false,update=false}={}) {
         const check=document.createElement('input');
         check.type='checkbox';
         check.value=plan.id;
-        check.checked=!published.version||published.plans.some(previous=>previous.id===plan.id);
+        check.checked=false;
         checks.push(check);
         label.append(check,document.createTextNode(' '+plan.name+' · v'+plan.revision+' '));
         line.append(label);

@@ -114,12 +114,16 @@ article{background:var(--ldh-card-gradient);color:var(--ldh-ink);border-color:va
 .eskala-department-label::after{content:'';display:block;width:66%;max-width:260px;height:1px;background:#38bdf8;margin-top:3px}
 @media(max-width:1000px){.eskala-department-label{flex:1 1 220px}.eskala-department-label strong{font-size:15px}.eskala-department-label small{font-size:10px;letter-spacing:.025em}}
 @media(max-width:720px){.eskala-department-label{order:3;flex-basis:100%;gap:2px;padding:3px 0}.eskala-department-label strong{font-size:13px}.eskala-department-label small{font-size:9px}.eskala-department-name{font-size:11px}.eskala-department-label::after{margin-top:1px}}
-</style><body><div class="eskala-direccion-band"><img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77"><div class="eskala-department-label"><strong>ENTORNO DE VISUALIZACIÓN 3D</strong><span class="eskala-department-name">DEPARTAMENTO DE DIRECCIÓN</span><small>PARA USO EXCLUSIVO DE SU PERSONAL AUTORIZADO</small></div><nav aria-label="Acciones de Dirección"><span id="directorLoading" class="eskala-director-loading" role="status" aria-live="polite">Cargando biblioteca…</span><button id="refresh" type="button">Actualizar</button></nav></div><main><header><div><h1>Biblioteca · Dirección</h1><p>Diseños recibidos de la central</p></div></header><p id="demo" class="warn" hidden>Biblioteca sincronizada en GitHub. Los archivos son públicos.</p><input id="search" placeholder="Buscar diseño…"><p id="status" role="status"></p><div id="grid" class="gallery"></div></main><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=198"></script><script>
+</style><body><div class="eskala-direccion-band"><img src="./assets/eskala-corporativa.webp?v=2" alt="ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos" width="640" height="77"><div class="eskala-department-label"><strong>ENTORNO DE VISUALIZACIÓN 3D</strong><span class="eskala-department-name">DEPARTAMENTO DE DIRECCIÓN</span><small>PARA USO EXCLUSIVO DE SU PERSONAL AUTORIZADO</small></div><nav aria-label="Acciones de Dirección"><span id="directorLoading" class="eskala-director-loading" role="status" aria-live="polite">Cargando biblioteca…</span><button id="refresh" type="button">Actualizar</button></nav></div><main><header><div><h1>Biblioteca · Dirección</h1><p>Diseños recibidos de la central</p></div></header><p id="demo" class="warn" hidden>Biblioteca sincronizada en GitHub. Los archivos son públicos.</p><input id="search" placeholder="Buscar diseño…"><p id="status" role="status"></p><div id="grid" class="gallery"></div></main><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=203"></script><script>
 const D=window.FusionDistribution, grid=document.getElementById('grid'), status=document.getElementById('status'), search=document.getElementById('search');document.getElementById('demo').hidden=true;let rows=[],loadSequence=0, loaded=false,loading=false;const preview=new URLSearchParams(location.search).get('preview')==='central';if(preview)D.configureStoredAdmin?.();if(preview){document.querySelector('header h1').textContent='Biblioteca · Dirección (prueba desde Central)';}
-function askShareDetails(){
+async function askShareDetails(design){
+    const client=await import('./planos-central.js?v=3');
+    const token=client.directionPlanToken();
+    const manifest=token?await client.planRequest('direction',design,'manifest',token):null;
+    const picker=manifest?.plans.length?client.planPicker(manifest):null;
  return new Promise(resolve=>{
   const overlay=document.createElement('div');Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'100000',background:'#07101bd9',display:'grid',placeItems:'center',padding:'18px'});
-  const box=document.createElement('div');Object.assign(box.style,{width:'min(420px,92vw)',background:'#142236',border:'1px solid #42607d',borderRadius:'14px',padding:'18px',color:'#eef7ff',boxShadow:'0 18px 55px #0008',font:'14px system-ui'});
+  const box=document.createElement('div');Object.assign(box.style,{width:'min(420px,92vw)',maxHeight:'90vh',overflow:'auto',background:'#142236',border:'1px solid #42607d',borderRadius:'14px',padding:'18px',color:'#eef7ff',boxShadow:'0 18px 55px #0008',font:'14px system-ui'});
   const title=document.createElement('h3');title.textContent='Compartir con terceros';title.style.margin='0 0 14px';
   const nameLabel=document.createElement('label');nameLabel.textContent='Nombre del destinatario (opcional)';Object.assign(nameLabel.style,{display:'grid',gap:'6px'});
   const name=document.createElement('input');name.type='text';name.maxLength=80;name.placeholder='Ej. Juan, Proveedor, Cliente…';Object.assign(name.style,{width:'100%',boxSizing:'border-box',padding:'10px',borderRadius:'8px',border:'1px solid #4a6380',background:'#0f1a29',color:'#fff'});nameLabel.append(name);
@@ -132,8 +136,8 @@ function askShareDetails(){
   for(const b of [cancel,send])Object.assign(b.style,{padding:'9px 12px',borderRadius:'8px',border:'1px solid #4a6380',background:'#18304a',color:'#fff',cursor:'pointer'});
   function close(value){overlay.remove();resolve(value)}
   cancel.onclick=()=>close(null);overlay.onclick=e=>{if(e.target===overlay)close(null)};
-  send.onclick=()=>{const raw=String(hours.value||'').trim();const value=raw?Number(raw.replace(',','.')):24;if(!Number.isFinite(value)||value<1||value>720){status.textContent='Introduce un tiempo entre 1 y 720 horas.';hours.focus();return}close({recipient:String(name.value||'').trim().slice(0,80),hours:value});};
-  actions.append(cancel,send);box.append(title,nameLabel,timeLabel,note,actions);overlay.append(box);document.body.append(overlay);name.focus();
+  send.onclick=()=>{const raw=String(hours.value||'').trim();const value=raw?Number(raw.replace(',','.')):24;if(!Number.isFinite(value)||value<1||value>720){status.textContent='Introduce un tiempo entre 1 y 720 horas.';hours.focus();return}close({recipient:String(name.value||'').trim().slice(0,80),hours:value,planSelection:picker?.selection()});};
+  actions.append(cancel,send);box.append(title,nameLabel,timeLabel,note);if(picker)box.append(picker.fieldset);box.append(actions);overlay.append(box);document.body.append(overlay);name.focus();
  });
 }
 
@@ -154,19 +158,20 @@ function render(){
   
   const whatsapp=document.createElement('button');whatsapp.textContent='WhatsApp';
   whatsapp.onclick=async()=>{
-    const details=await askShareDetails();if(!details)return;
     whatsapp.disabled=true;
     try{
-      await D.shareWhatsApp(m.id,m.nombre,details.hours,'direction',details.recipient);
+      const details=await askShareDetails(m.id);if(!details)return;
+      await D.shareWhatsApp(m.id,m.nombre,details.hours,'direction',details.recipient,details.planSelection);
       await loadThird();
     }catch(e){status.textContent=e.message}
     finally{whatsapp.disabled=false}
   };
   const email=document.createElement('button');email.textContent='Correo';
   email.onclick=async()=>{
-    const details=await askShareDetails();if(!details)return;email.disabled=true;
+    email.disabled=true;
     try{
-      await D.shareEmail(m.id,m.nombre,'direction',details.hours,details.recipient);
+      const details=await askShareDetails(m.id);if(!details)return;
+      await D.shareEmail(m.id,m.nombre,'direction',details.hours,details.recipient,details.planSelection);
       await loadThird();
     }catch(e){status.textContent=e.message}
     finally{email.disabled=false}

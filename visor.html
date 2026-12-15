@@ -161,7 +161,7 @@ window.presentationProgress=function(message,percent,error=false){
 window.addEventListener('error',e=>{if(document.getElementById('presentationBoot')?.hidden)return;window.presentationProgress('No se pudo iniciar el visor. Comprueba la conexión.',null,true);});
 window.addEventListener('unhandledrejection',e=>{if(document.getElementById('presentationBoot')?.hidden)return;window.presentationProgress('No se pudo cargar el proyecto.',null,true);});
 </script>
-<script src="./materiales.js?v=16"></script><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=201"></script>
+<script src="./materiales.js?v=16"></script><script src="./github-session.js?v=1"></script><script src="./distribucion.js?v=203"></script>
 <header>
 <h1>ESKALA Viewer</h1><span class="eskala-sign">by Roman · <b>62</b> SESENTA&amp;DOS</span>
 <label for="models">Diseño</label><select id="models" disabled></select>
@@ -330,10 +330,14 @@ if(presentation){
  document.addEventListener('fullscreenchange',()=>{full.setAttribute('aria-pressed',String(!!document.fullscreenElement));full.textContent=document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa';});
  if(access==='director'){
    button('Mi biblioteca',()=>location.assign('direccion.html?v=125'));
-   function askShareDetails(){
+   async function askShareDetails(design){
+    const client=await import('./planos-central.js?v=3');
+    const token=client.directionPlanToken();
+    const manifest=token?await client.planRequest('direction',design,'manifest',token):null;
+    const picker=manifest?.plans.length?client.planPicker(manifest):null;
      return new Promise(resolve=>{
        const overlay=document.createElement('div');Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'100000',background:'#07101bd9',display:'grid',placeItems:'center',padding:'18px'});
-       const box=document.createElement('div');Object.assign(box.style,{width:'min(420px,92vw)',background:'#142236',border:'1px solid #42607d',borderRadius:'14px',padding:'18px',color:'#eef7ff',boxShadow:'0 18px 55px #0008',font:'14px system-ui'});
+       const box=document.createElement('div');Object.assign(box.style,{width:'min(420px,92vw)',maxHeight:'90vh',overflow:'auto',background:'#142236',border:'1px solid #42607d',borderRadius:'14px',padding:'18px',color:'#eef7ff',boxShadow:'0 18px 55px #0008',font:'14px system-ui'});
        const title=document.createElement('h3');title.textContent='Compartir con terceros';title.style.margin='0 0 14px';
        const nameLabel=document.createElement('label');nameLabel.textContent='Nombre del destinatario (opcional)';Object.assign(nameLabel.style,{display:'grid',gap:'6px'});
        const name=document.createElement('input');name.type='text';name.maxLength=80;name.placeholder='Ej. Juan, Proveedor, Cliente…';Object.assign(name.style,{width:'100%',boxSizing:'border-box',padding:'10px',borderRadius:'8px',border:'1px solid #4a6380',background:'#0f1a29',color:'#fff'});nameLabel.append(name);
@@ -346,19 +350,18 @@ if(presentation){
        for(const b of [cancel,send])Object.assign(b.style,{padding:'9px 12px',borderRadius:'8px',border:'1px solid #4a6380',background:'#18304a',color:'#fff',cursor:'pointer'});
        function close(value){overlay.remove();resolve(value)}
        cancel.onclick=()=>close(null);overlay.onclick=e=>{if(e.target===overlay)close(null)};
-       send.onclick=()=>{const raw=String(hours.value||'').trim();const value=raw?Number(raw.replace(',','.')):24;if(!Number.isFinite(value)||value<1||value>720){alert('Introduce un tiempo entre 1 hora y 720 horas.');hours.focus();return}close({recipient:String(name.value||'').trim().slice(0,80),hours:value});};
-       actions.append(cancel,send);box.append(title,nameLabel,timeLabel,note,actions);overlay.append(box);document.body.append(overlay);name.focus();
+       send.onclick=()=>{const raw=String(hours.value||'').trim();const value=raw?Number(raw.replace(',','.')):24;if(!Number.isFinite(value)||value<1||value>720){alert('Introduce un tiempo entre 1 hora y 720 horas.');hours.focus();return}close({recipient:String(name.value||'').trim().slice(0,80),hours:value,planSelection:picker?.selection()});};
+       actions.append(cancel,send);box.append(title,nameLabel,timeLabel,note);if(picker)box.append(picker.fieldset);box.append(actions);overlay.append(box);document.body.append(overlay);name.focus();
      });
    }
    button('WhatsApp',async()=>{
      if(!distributedModel){alert('Espera a que se cargue el diseño.');return;}
-     const details=await askShareDetails();if(!details)return;
-     try{await FusionDistribution.shareWhatsApp(params.get('diseno'),distributedModel.meta.nombre,details.hours,'direction',details.recipient);}
+     try{const details=await askShareDetails(params.get('diseno'));if(!details)return;await FusionDistribution.shareWhatsApp(params.get('diseno'),distributedModel.meta.nombre,details.hours,'direction',details.recipient,details.planSelection);}
      catch(e){alert(e.message)}
    });
    button('Correo',async()=>{
      if(!distributedModel){alert('Espera a que se cargue el diseño.');return;}
-     const details=await askShareDetails();if(!details)return;try{await FusionDistribution.shareEmail(params.get('diseno'),distributedModel.meta.nombre,'direction',details.hours,details.recipient);}
+     try{const details=await askShareDetails(params.get('diseno'));if(!details)return;await FusionDistribution.shareEmail(params.get('diseno'),distributedModel.meta.nombre,'direction',details.hours,details.recipient,details.planSelection);}
      catch(e){alert(e.message)}
    });
    button('Accesos terceros',async()=>{
@@ -2287,6 +2290,27 @@ addEventListener('resize',()=>{
   renderer.setSize(innerWidth,innerHeight);
 });
 for(const control of [models,orientation,appearance])control.addEventListener('change',openModel);
+async function addViewerPlans(id) {
+  if (!['director','director-preview','invitado'].includes(access)) return;
+  const client=await import('./planos-central.js?v=3');
+  const scope=access==='invitado'?'guest':'direction';
+  const token=access==='invitado'?()=>shareSecret:access==='director'?client.directionPlanToken
+    :()=>localStorage.getItem('eskala-permissions-central-v162')||'';
+  const manifest=await client.planRequest(scope,id,'manifest',token());
+  if(!manifest.plans.length)return;
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent='Planos';
+  button.onclick=async()=>{
+    try{
+      const latest=await client.planRequest(scope,id,'manifest',token());
+      if(!latest.plans.length){button.remove();return}
+      client.showPublishedPlans(scope,id,latest.plans,token);
+    }catch(error){alert(error.message)}
+  };
+  document.getElementById('presentationBar').append(button);
+}
+
 function exitWithdrawnDesign(){
   generation++;
   renderer.setAnimationLoop(null);
@@ -2300,6 +2324,7 @@ try{
     window.presentationProgress('Comprobando permiso de acceso…',null);
     distributedModel=await FusionDistribution.loadViewer(access,id,shareSecret);
     FusionDistribution.watchViewer(access,id,shareSecret,exitWithdrawnDesign);
+    void addViewerPlans(id).catch(error=>console.warn('Planos de la presentación:',error.message));
     const item=distributedModel.meta;orientation.value='z';appearance.value='library';models.add(new Option(item.nombre,item.id));presentationTitle.textContent=item.nombre;document.title=item.nombre+' · ESKALA Viewer';await openModel();
   }else{
   const requestedId=params.get('diseno');

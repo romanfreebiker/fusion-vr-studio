@@ -80,3 +80,77 @@ export async function receiveDraft({signal, origin = location}) {
   }
   return {model: new File([model], name + '.glb', {type: model.type}), name, plans: received, id: null};
 }
+
+export function directionPlanToken() {
+  return localStorage.getItem('eskala-permissions-direction-v162') || '';
+}
+
+export function planPicker(manifest) {
+  const fieldset = document.createElement('fieldset');
+  fieldset.style.cssText = 'margin:12px 0;padding:10px;border:1px solid #536985;border-radius:8px;max-height:30vh;overflow:auto';
+  const legend = document.createElement('legend');
+  legend.textContent = 'Planos opcionales';
+  fieldset.append(legend);
+  const checks = [];
+  for (const plan of manifest.plans) {
+    const label = document.createElement('label');
+    label.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.value = plan.id;
+    check.checked = false;
+    checks.push(check);
+    label.append(check, document.createTextNode(plan.name + ' · v' + plan.revision));
+    fieldset.append(label);
+  }
+  return {fieldset, selection: () => ({version: manifest.version, ids: checks.filter(check => check.checked).map(check => check.value)})};
+}
+
+function plansDialog(title) {
+  const dialog = document.createElement('dialog');
+  dialog.style.cssText = 'background:#142236;color:#eef7ff;border:1px solid #42607d;border-radius:14px;padding:20px;width:min(460px,90vw);font:14px system-ui';
+  const heading = document.createElement('h3');
+  heading.textContent = title;
+  dialog.append(heading);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = 'Cerrar';
+  close.onclick = () => dialog.close();
+  return {dialog, close};
+}
+
+export function choosePlans(manifest, title) {
+  const {dialog, close} = plansDialog(title);
+  const picker = planPicker(manifest);
+  const send = document.createElement('button');
+  send.type = 'button';
+  send.textContent = 'Enviar diseño a Dirección';
+  close.textContent = 'Cancelar';
+  let selection = null;
+  send.onclick = () => {selection = picker.selection(); dialog.close();};
+  dialog.append(picker.fieldset, close, send);
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => {dialog.remove(); resolve(selection);}, {once:true});
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+export function showPublishedPlans(scope, design, plans, token) {
+  const {dialog, close} = plansDialog('Planos del diseño');
+  const feedback = document.createElement('p');
+  feedback.setAttribute('role','status');
+  for (const plan of plans) {
+    const row = document.createElement('p');
+    const view = document.createElement('button');
+    view.type = 'button';
+    view.textContent = 'Ver PDF';
+    view.onclick = () => openPlan(scope, design, plan, token).catch(error => {feedback.textContent = error.message;});
+    row.append(document.createTextNode(plan.name + ' · v' + plan.revision + ' '), view);
+    dialog.append(row);
+  }
+  dialog.append(feedback, close);
+  dialog.addEventListener('close', () => dialog.remove(), {once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
