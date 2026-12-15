@@ -228,9 +228,11 @@ window.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <link rel="stylesheet" href="./medicion.css?v=148">
+<link rel="stylesheet" href="./eskala-controles.css?v=1">
 <script type="module">
 window.__vrBootStarted=true;
 import * as THREE from 'three';
+import {viewerMenu, setWalkButtonLabel} from './visor-controles.js?v=1';
 import {createMeasurement,rememberTechnicalSourceColors,freezeProjectionView,measureProjectionFrame} from './medicion.js?v=197';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -320,7 +322,8 @@ if(presentation){
  controls.enabled=true;
  controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;controls.mouseButtons.RIGHT=null;controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
  controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
- const bar=document.createElement('div');bar.id='presentationBar';const buildTag=document.createElement('span');buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · R205';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
+ const compact=['invitado','demo-invitado','director','director-preview'].includes(access);
+ const bar=document.createElement('div');bar.id='presentationBar';if(compact)bar.classList.add('ek-viewer-compact');const buildTag=document.createElement('span');buildTag.className='ek-viewer-build';buildTag.textContent=(access==='director'?'Dirección':'Visor')+' · R205';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px';bar.append(buildTag);
  presentationTitle=document.createElement('strong');presentationTitle.textContent='ESKALA Viewer · Presentación';const brand=document.createElement('div');brand.className='eskala-presentation-identity';const brandImg=document.createElement('img');brandImg.src='./assets/eskala-corporativa.webp?v=2';brandImg.alt='ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos';brand.append(brandImg);bar.append(brand,presentationTitle);
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;bar.append(b);return b;}
  orbitButton=button('Vista 3D',()=>setPresentationMode(false));walkButton=button('Recorrer a pie',()=>setPresentationMode(true));
@@ -331,7 +334,7 @@ if(presentation){
  if(access==='director'){
    button('Mi biblioteca',()=>location.assign('direccion.html?v=125'));
    async function askShareDetails(design){
-    const client=await import('./planos-central.js?v=3');
+    const client=await import('./planos-central.js?v=4');
     const token=client.directionPlanToken();
     const manifest=token?await client.planRequest('direction',design,'manifest',token):null;
     const picker=manifest?.plans.length?client.planPicker(manifest):null;
@@ -424,13 +427,22 @@ if(presentation){
  const copy=document.createElement('p');copy.textContent='Contenido de uso exclusivo para personas autorizadas. No se permite su reproducción o distribución sin autorización.';
  const accept=document.createElement('button');accept.type='button';accept.textContent='Aceptar y visualizar';accept.style.cssText='width:100%;padding:14px;margin-top:12px;background:#21637c;color:white;border:1px solid #65b7cf;border-radius:9px;font:600 16px system-ui;cursor:pointer';
  accept.onclick=()=>{const attempt=enter();const boot=document.getElementById('presentationBoot');if(boot&&!boot.hidden){document.documentElement.classList.add('presentation-boot');boot.style.zIndex='1000';}requestAnimationFrame(()=>gate.remove());attempt.then(ok=>{syncFull();window.dispatchEvent(new Event('resize'));if(!ok){const retry=document.createElement('button');retry.textContent='Activar pantalla completa';retry.style.cssText='position:fixed;bottom:12px;left:12px;z-index:1100;background:#21637c;color:white;border:1px solid #65b7cf;border-radius:8px;padding:12px;font:600 14px system-ui';retry.onclick=()=>{enter().then(success=>{if(success)retry.remove();else retry.textContent='Pantalla completa no disponible en este navegador';});};document.body.append(retry);document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)retry.remove()});}});};notice.append(logo,heading,copy,accept);gate.append(notice);document.body.append(gate);accept.focus();
- // Agrupar controles existentes sin cambiar sus manejadores.
- const menus=[];
- function groupMenu(label,nodes){if(!nodes.length)return;const wrap=document.createElement('div');wrap.style.cssText='position:relative;display:flex;grid-column:span 2;min-width:0;padding:0;border:0;background:transparent';const trigger=document.createElement('button');trigger.type='button';trigger.textContent=label==='Acciones'?'☰  Acciones':'↗  Compartir a terceros';trigger.style.cssText='display:block;width:100%;min-height:36px;padding:6px 4px;background:transparent;color:#e9f5ff;border:0;border-bottom:2px solid #49c9e8;border-radius:0;font:600 13px system-ui;white-space:normal;overflow-wrap:anywhere';trigger.setAttribute('aria-expanded','false');const panel=document.createElement('div');panel.style.cssText='position:fixed;z-index:9999;display:none;flex-direction:column;gap:4px;padding:7px;background:#172638;border:1px solid #526b80;border-radius:12px;box-shadow:0 12px 30px #0008;max-height:65vh;overflow:auto;min-width:210px;max-width:calc(100vw - 16px)';const close=()=>{panel.style.display='none';trigger.setAttribute('aria-expanded','false')};menus.push(close);trigger.onclick=()=>{const open=panel.style.display==='none';menus.forEach(fn=>fn());if(open){panel.style.display='flex';const r=trigger.getBoundingClientRect();panel.style.top=r.bottom+6+'px';panel.style.left=Math.max(4,Math.min(r.left,innerWidth-panel.offsetWidth-8))+'px';trigger.setAttribute('aria-expanded','true')}};for(const n of nodes){n.style.cssText+=';box-sizing:border-box;width:100%;min-height:44px;text-align:left;padding:10px 14px;border:0;border-bottom:1px solid #ffffff20;border-radius:0;background:transparent;color:#f1f6fb;font:500 14px system-ui;cursor:pointer;white-space:normal';panel.append(n);n.addEventListener('click',()=>{if(n.tagName!=='SELECT')close()});}wrap.append(trigger);bar.append(wrap);wrap.append(panel);document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target)&&!panel.contains(e.target))close()});}
  const external=items.filter(n=>['Copiar enlace para terceros','WhatsApp','Correo','Accesos terceros'].includes(n.textContent.trim()));
- orbitButton.remove();walkButton.onclick=()=>setPresentationMode(!walkingMode);groupMenu('Acciones',items.filter(n=>n!==orbitButton&&n!==walkButton&&!external.includes(n)));
- groupMenu('Compartir a terceros',external);
+ orbitButton.remove();walkButton.onclick=()=>setPresentationMode(!walkingMode);
+ if(compact)walkButton.classList.add('ek-viewer-walk');
+ setWalkButtonLabel(walkButton,false);
+ viewerMenu(bar,'Acciones',items.filter(n=>n!==orbitButton&&n!==walkButton&&!external.includes(n)),{
+   symbol:'⋯',note:bar.classList.contains('eskala-external-presentation')?'Acceso privado y temporal · Diseño propiedad de SKLUM':''
+ });
+ viewerMenu(bar,'Compartir',external,{symbol:'share'});
  const closeViewer=button('Cerrar',()=>{window.close();setTimeout(()=>{if(window.closed)return;const exit=document.exitFullscreen||document.webkitExitFullscreen;if((document.fullscreenElement||document.webkitFullscreenElement)&&exit){try{Promise.resolve(exit.call(document)).catch(()=>{})}catch{}}if(history.length>1){history.back();}else{document.body.replaceChildren();const message=document.createElement('p');message.textContent='Visor cerrado. Puedes cerrar esta pestaña.';message.style.cssText='text-align:center;margin:40px 16px';document.body.append(message);renderer.setAnimationLoop(null);}},150);});closeViewer.style.cssText='background:#652c35;border-color:#ad5965;color:white;grid-column:span 2';closeViewer.setAttribute('aria-label','Cerrar visor');
+ if(compact){
+   closeViewer.classList.add('ek-viewer-close');
+   closeViewer.removeAttribute('style');
+   closeViewer.textContent='×';
+   closeViewer.title='Cerrar visor';
+ }
+
 
  // Adaptación al dispositivo real, incluso en equipos híbridos.
  canvas.addEventListener('pointerdown',e=>{
@@ -1905,7 +1917,7 @@ function setPresentationMode(walk){
    controls.update();
  }
  headDrag=false;verticalDrag=false;orbitZoomPending=0;touchPoints.clear();touchSnapshot=null;
- orbitButton.setAttribute('aria-pressed',String(!walk));walkButton.setAttribute('aria-pressed',String(walk));walkButton.textContent=walk?'Salir del recorrido':'Recorrer a pie';updateMouseGuide();
+ orbitButton.setAttribute('aria-pressed',String(!walk));setWalkButtonLabel(walkButton,walk);updateMouseGuide();
 }
 function desktopView(){
   if(presentation){orbitZoomPending=0;verticalDrag=false;presentationFloor=0;}
@@ -2292,7 +2304,7 @@ addEventListener('resize',()=>{
 for(const control of [models,orientation,appearance])control.addEventListener('change',openModel);
 async function addViewerPlans(id) {
   if (!['director','director-preview','invitado'].includes(access)) return;
-  const client=await import('./planos-central.js?v=3');
+  const client=await import('./planos-central.js?v=4');
   const scope=access==='invitado'?'guest':'direction';
   const token=access==='invitado'?()=>shareSecret:access==='director'?client.directionPlanToken
     :()=>localStorage.getItem('eskala-permissions-central-v162')||'';
@@ -2300,15 +2312,17 @@ async function addViewerPlans(id) {
   if(!manifest.plans.length)return;
   const button=document.createElement('button');
   button.type='button';
+  button.className='ek-viewer-plans';
   button.textContent='Planos';
   button.onclick=async()=>{
     try{
       const latest=await client.planRequest(scope,id,'manifest',token());
       if(!latest.plans.length){button.remove();return}
-      client.showPublishedPlans(scope,id,latest.plans,token);
+      client.showPublishedPlans(scope,id,latest.plans,token,{name:distributedModel.meta.nombre});
     }catch(error){alert(error.message)}
   };
-  document.getElementById('presentationBar').append(button);
+  const bar=document.getElementById('presentationBar');
+  bar.insertBefore(button,bar.querySelector('.ek-viewer-menu'));
 }
 
 function exitWithdrawnDesign(){

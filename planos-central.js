@@ -108,27 +108,40 @@ export function planPicker(manifest) {
 
 function plansDialog(title) {
   const dialog = document.createElement('dialog');
-  dialog.style.cssText = 'background:#142236;color:#eef7ff;border:1px solid #42607d;border-radius:14px;padding:20px;width:min(460px,90vw);font:14px system-ui';
+  dialog.className = 'ek-plans';
+  const header = document.createElement('div');
+  header.className = 'ek-plans-header';
   const heading = document.createElement('h3');
+  heading.id = 'ek-plans-' + crypto.randomUUID();
   heading.textContent = title;
-  dialog.append(heading);
+  dialog.setAttribute('aria-labelledby', heading.id);
+  header.append(heading);
+  const body = document.createElement('div');
+  body.className = 'ek-plans-body';
+  const footer = document.createElement('footer');
+  footer.className = 'ek-plans-footer';
   const close = document.createElement('button');
   close.type = 'button';
+  close.className = 'ek-control';
   close.textContent = 'Cerrar';
   close.onclick = () => dialog.close();
-  return {dialog, close};
+  footer.append(close);
+  dialog.append(header, body, footer);
+  return {dialog, body, footer, close};
 }
 
 export function choosePlans(manifest, title) {
-  const {dialog, close} = plansDialog(title);
+  const {dialog, body, footer, close} = plansDialog(title);
   const picker = planPicker(manifest);
   const send = document.createElement('button');
   send.type = 'button';
+  send.className = 'ek-control ek-control-primary';
   send.textContent = 'Enviar diseño a Dirección';
   close.textContent = 'Cancelar';
   let selection = null;
   send.onclick = () => {selection = picker.selection(); dialog.close();};
-  dialog.append(picker.fieldset, close, send);
+  body.append(picker.fieldset);
+  footer.append(send);
   return new Promise(resolve => {
     dialog.addEventListener('close', () => {dialog.remove(); resolve(selection);}, {once:true});
     document.body.append(dialog);
@@ -136,20 +149,37 @@ export function choosePlans(manifest, title) {
   });
 }
 
-export function showPublishedPlans(scope, design, plans, token) {
-  const {dialog, close} = plansDialog('Planos del diseño');
+export function showPublishedPlans(scope, design, plans, token, {name, preview, emptyMessage} = {}) {
+  const {dialog, body} = plansDialog(name ? 'Planos · ' + name : 'Planos del diseño');
   const feedback = document.createElement('p');
   feedback.setAttribute('role','status');
+  feedback.hidden = true;
   for (const plan of plans) {
-    const row = document.createElement('p');
+    const row = document.createElement('div');
+    row.className = 'ek-plans-row';
+    const nameCell = document.createElement('div');
+    nameCell.className = 'ek-plans-name';
+    const label = document.createElement('strong');
+    label.textContent = plan.name;
+    const revision = document.createElement('small');
+    revision.textContent = 'Revisión ' + plan.revision;
+    nameCell.append(label, revision);
     const view = document.createElement('button');
     view.type = 'button';
+    view.className = 'ek-control ek-control-primary ek-control-pdf';
     view.textContent = 'Ver PDF';
-    view.onclick = () => openPlan(scope, design, plan, token).catch(error => {feedback.textContent = error.message;});
-    row.append(document.createTextNode(plan.name + ' · v' + plan.revision + ' '), view);
-    dialog.append(row);
+    view.onclick = () => openPlan(scope, design, plan, token, preview).catch(error => {
+      feedback.textContent = error.message;
+      feedback.hidden = false;
+    });
+    row.append(nameCell, view);
+    body.append(row);
   }
-  dialog.append(feedback, close);
+  if (!plans.length) {
+    feedback.hidden = false;
+    feedback.textContent = emptyMessage || 'Este envío no incluye planos.';
+  }
+  body.append(feedback);
   dialog.addEventListener('close', () => dialog.remove(), {once:true});
   document.body.append(dialog);
   dialog.showModal();

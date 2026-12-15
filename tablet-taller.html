@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <title>ESKALA · Terminal Taller</title>
+<link rel="stylesheet" href="./eskala-controles.css?v=1">
+
 <style>
 :root{color-scheme:dark;--bg:#101820;--panel:#172633;--line:#315164;--ink:#eff9ff;--muted:#9fb8c7;--cyan:#18d9ff;--ok:#72e6b0;--warn:#ffd27e}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
@@ -153,26 +155,14 @@ function manage(m){
  dlg.addEventListener('close',()=>{editor=null;dlg.remove();signature='';load()},{once:true});document.body.append(dlg);draw();dlg.showModal();
 }
 async function showPlanos(model) {
- const client=await import('./planos-central.js?v=1');
+ const client=await import('./planos-central.js?v=4');
  const scope=adminMode?'central':'terminal';
  const token=adminMode?(localStorage.getItem('eskala-central-session-legacy-server-v1')||''):key;
  const preview=adminMode?'?vista=terminal':'';
  const result=await client.planRequest(scope,model.id,'manifest'+preview,token);
- const dialog=el('dialog','','assignment-dialog');
- const heading=el('h3','Planos · '+model.nombre);
- const list=el('div','','assignment-list');
- const feedback=el('p','','muted');
- feedback.setAttribute('role','status');
- for(const plan of result.plans){
-  const row=el('div','','actions');
-  row.append(el('span',plan.name+' · v'+plan.revision),button('Ver PDF',()=>client.openPlan(scope,model.id,plan,token,adminMode).catch(error=>{feedback.textContent=error.message})));
-  list.append(row);
- }
- if(!result.plans.length)list.append(el('p','Central todavía no ha publicado planos para este trabajo.','muted'));
- dialog.append(heading,list,feedback,button('Cerrar',()=>dialog.close()));
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- document.body.append(dialog);
- dialog.showModal();
+ client.showPublishedPlans(scope,model.id,result.plans,token,{
+  name:model.nombre,preview:adminMode,emptyMessage:'Central todavía no ha publicado planos para este trabajo.'
+ });
 }
 function paint(){
  if(!current)return;grid.replaceChildren();const map=new Map();for(const j of current.jobs){if(!map.has(j.design))map.set(j.design,{m:j.model,jobs:[]});if(!j.tabletOnly)map.get(j.design).jobs.push(j)}

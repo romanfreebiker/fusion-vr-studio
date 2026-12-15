@@ -1,0 +1,226 @@
+/* Controles de presentación y de planos. */
+.ek-control {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid #3b5870;
+  border-radius: 8px;
+  background: #14283a;
+  color: #eef8ff;
+  font: 650 13px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ek-control:hover { background: #1b3850; border-color: #54b9db; }
+.ek-control:focus-visible { outline: 2px solid #86ddfb; outline-offset: 3px; }
+.ek-control:disabled { opacity: .55; cursor: default; }
+.ek-control.ek-control-primary { background: #0c6384; border-color: #359ec2; color: #fff; }
+.ek-control.ek-control-primary:hover { background: #087ba2; border-color: #79daef; }
+.ek-control.ek-control-pdf::before {
+  content: '';
+  width: 10px;
+  height: 13px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: linear-gradient(currentColor,currentColor) center 45% / 5px 1px no-repeat,
+              linear-gradient(currentColor,currentColor) center 70% / 5px 1px no-repeat;
+}
+dialog.ek-plans {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(82dvh, 560px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #3b647e;
+  border-radius: 14px;
+  background: #101f30;
+  color: #eef7ff;
+  box-shadow: 0 18px 58px #030912b3;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+dialog.ek-plans::backdrop { background: #020a15b8; }
+.ek-plans-header {
+  position: sticky;
+  inset: 0 auto auto;
+  z-index: 1;
+  display: block;
+  max-width: none;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #29485f;
+  background: #102339;
+}
+.ek-plans-header h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.ek-plans-body { display: grid; gap: 7px; padding: 12px 14px; }
+.ek-plans-body > p { margin: 4px; color: #b7cde0; }
+.ek-plans-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) max-content;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid #29485f;
+  border-radius: 9px;
+  background: #132639;
+}
+.ek-plans-name { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ek-plans-name small { color: #adcae0; }
+.ek-plans-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid #29485f;
+  background: #102339;
+}
+
+/* Barra del visor. Las herramientas secundarias se abren sobre el modelo. */
+.ek-viewer-menu { position: relative; grid-column: span 2; min-width: 0; }
+#presentationBar > .ek-viewer-menu { margin: 0; padding: 0; border: 0; background: transparent; }
+.ek-viewer-menu summary { list-style: none; width: 100%; }
+.ek-viewer-menu summary::-webkit-details-marker { display: none; }
+.ek-viewer-menu .ek-menu-symbol { display: none; }
+.ek-viewer-menu-panel {
+  position: fixed;
+  z-index: 3;
+  top: var(--ek-menu-top, 52px);
+  left: 8px;
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(224px, calc(100vw - 16px));
+  max-height: min(65dvh, calc(100dvh - var(--ek-menu-top, 52px) - 8px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid #42657e;
+  border-radius: 10px;
+  background: #102237;
+  box-shadow: 0 12px 32px #0009;
+}
+#presentationBar .ek-viewer-menu-panel :is(button,select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #182e43;
+  color: #eef8ff;
+  text-align: left;
+  font: 600 13px/1.25 system-ui, sans-serif;
+}
+#presentationBar .ek-viewer-menu-panel button:hover { background: #214663; }
+#presentationBar .ek-viewer-menu-panel button[aria-pressed=true] {
+  border-color: #49b3d8;
+  background: #15435c;
+}
+#presentationBar .ek-viewer-note { margin: 3px 4px; color: #b9d1e4; font: 11px/1.25 system-ui; }
+
+#presentationBar.ek-viewer-compact {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: clamp(4px, .7vw, 9px);
+  padding: 4px max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left));
+  padding-top: max(4px,env(safe-area-inset-top));
+  background: #061827f7;
+  border-bottom: 1px solid #246589;
+  box-shadow: 0 3px 12px #02091155;
+}
+#presentationBar.ek-viewer-compact > :is(.eskala-external-label, .ek-viewer-build) { display: none; }
+#presentationBar.ek-viewer-compact > .eskala-presentation-identity {
+  flex: 0 0 clamp(80px, 12vw, 142px);
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#presentationBar.ek-viewer-compact > .eskala-presentation-identity img {
+  display: block;
+  width: 100%;
+  height: 30px;
+  object-fit: contain;
+  object-position: left center;
+}
+#presentationBar.ek-viewer-compact > strong {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d7e9f7;
+  text-align: left;
+  font: 630 13px/1.2 system-ui;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#presentationBar.ek-viewer-compact > button,
+#presentationBar.ek-viewer-compact .ek-viewer-menu > summary {
+  flex: none;
+  width: auto;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 clamp(6px, .8vw, 12px);
+  border: 1px solid #36566d;
+  border-radius: 7px;
+  background: #132b3f;
+  color: #eef8ff;
+  font: 650 12px/1 system-ui;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+#presentationBar.ek-viewer-compact > button:hover,
+#presentationBar.ek-viewer-compact .ek-viewer-menu > summary:hover,
+#presentationBar.ek-viewer-compact .ek-viewer-menu[open] > summary { background: #19415a; border-color: #62bbdb; }
+#presentationBar.ek-viewer-compact > button[aria-pressed=true],
+#presentationBar.ek-viewer-compact > .ek-viewer-plans { background: #0e4b65; border-color: #348faf; }
+#presentationBar.ek-viewer-compact .ek-viewer-menu { flex: none; }
+#presentationBar.ek-viewer-compact > .ek-viewer-close {
+  font-size: 23px;
+  font-weight: 400;
+  color: #f0cbd2;
+  border-color: #795060;
+  background: #392433;
+}
+#presentationBar.ek-viewer-compact > .ek-viewer-close:hover { background: #643342; border-color: #bc7282; }
+#presentationBar.ek-viewer-compact > .ek-viewer-walk { order: 1; }
+#presentationBar.ek-viewer-compact > .ek-viewer-plans { order: 2; }
+#presentationBar.ek-viewer-compact > .ek-viewer-menu { order: 3; }
+#presentationBar.ek-viewer-compact > .ek-viewer-close { order: 4; }
+@media (max-width: 560px) {
+  #presentationBar.ek-viewer-compact > .eskala-presentation-identity { flex-basis: 55px; }
+  #presentationBar.ek-viewer-compact > .eskala-presentation-identity img { height: 24px; }
+  #presentationBar.ek-viewer-compact .ek-menu-label { display: none; }
+  #presentationBar.ek-viewer-compact .ek-menu-symbol { display: inline; font-size: 18px; }
+  #presentationBar.ek-viewer-compact .ek-menu-share {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    background: linear-gradient(135deg, transparent 46%, currentColor 47% 54%, transparent 55%);
+  }
+  .ek-menu-share::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 7px;
+    height: 7px;
+    border-top: 1.5px solid currentColor;
+    border-right: 1.5px solid currentColor;
+  }
+}
+@media (max-width: 360px) {
+  #presentationBar.ek-viewer-compact > .eskala-presentation-identity { display: none; }
+}

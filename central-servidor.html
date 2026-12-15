@@ -4072,6 +4072,7 @@ body{color:#172b43}.main>.top .kicker,.main>.top .muted,.main .toolbar .muted,#s
 }
 @media(max-width:340px){#view-biblioteca .ek-destinations{grid-template-columns:minmax(0,1fr)}}
 </style><style id="eskala-central-view3d">#view-biblioteca .ek-central-view3d{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:40px;margin:6px 0 8px;text-decoration:none;background:#0369a1;color:white;border:1px solid #38bdf8;border-radius:8px;font-weight:700}#view-biblioteca .ek-central-view3d:hover{background:#075985}@media(max-width:700px){#view-biblioteca .ek-central-view3d{min-height:44px}}</style><script defer src="ldh-banner-integration.js?v=1"></script>
+<link rel="stylesheet" href="./eskala-controles.css?v=1">
 </head>
 <body>
 <!-- ESKALA: cabecera corporativa compartida. Los controles conservan data-view. -->
@@ -5115,7 +5116,7 @@ async function inspectGlb(file){
   const textured=(json.materials||[]).filter(m=>m.pbrMetallicRoughness?.baseColorTexture||m.normalTexture||m.occlusionTexture||m.emissiveTexture).length;
   return {nmat,nimg,textured};
 }
-const planosClient = () => import('./planos-central.js?v=3');
+const planosClient = () => import('./planos-central.js?v=4');
 let fusionDraft = null;
 
 async function centralPlansToken() {
@@ -5324,7 +5325,7 @@ async function manageFusionPlans(model,{sendToTablet=false,update=false}={}) {
         };
         line.append(label,rename,replace,remove);
       }
-      const view=textNode('button','Ver PDF','button secondary small');
+      const view=textNode('button','Ver PDF','ek-control ek-control-primary ek-control-pdf');
       view.onclick=()=>openPlan('central',model.id,plan,centralPlansToken).catch(error=>{feedback.textContent=error.message;});
       line.append(view);
       list.append(line);
@@ -5335,7 +5336,7 @@ async function manageFusionPlans(model,{sendToTablet=false,update=false}={}) {
 
   const add=textNode('button','Añadir PDF','button secondary');
   add.onclick=()=>choosePdf(null);
-  const close=textNode('button','Cerrar','button secondary');
+  const close=textNode('button','Cerrar','ek-control');
   close.onclick=()=>dialog.close();
   if(sendToTablet){
     const send=textNode('button',update?'Actualizar en Terminal':'Enviar diseño a Terminal','button primary');
