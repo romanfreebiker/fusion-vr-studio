@@ -23,9 +23,15 @@ export function identifyFile(input){
   }
   throw Error('Unsupported asset');
 }
+const hex=digest=>Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 export async function hashAsset(input){
-  const digest=await crypto.subtle.digest('SHA-256',input);
-  return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
+  return hex(await crypto.subtle.digest('SHA-256',input));
+}
+function verifyObject(object,hash,bytes){
+  const checksum=object?.checksums?.sha256;
+  if(!checksum||hex(checksum)!==hash||object.size!==bytes||object.customMetadata?.sha256!==hash){
+    throw Error('Asset unavailable or integrity mismatch');
+  }
 }
 export function assetKey(hash){
   if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))throw Error('Invalid hash');
@@ -48,26 +54,28 @@ export function createAssetStore(db,bucket){
   }
   async function put(input){
     const info=identifyFile(input),hash=await hashAsset(input),key=assetKey(hash);
-    let current=await read(hash);
-    if(current){
-      if(current.state!=='ready')throw Error('Asset pending reconciliation; retry after verification');
+    async function reuse(current){
+      if(current?.state!=='ready')throw Error('Asset pending reconciliation; retry after verification');
       if(current.bytes!==info.bytes||current.kind!==info.kind)throw Error('Metadata mismatch');
+      verifyObject(await bucket.head(key),hash,info.bytes);
       return {hash,...info,reused:true};
     }
+    const current=await read(hash);
+    if(current)return reuse(current);
     // D1 trigger checks quota atomically including all in-flight reservations.
     const reserved=await db.prepare("INSERT INTO ldh_asset_object(hash,kind,bytes,state,created_ms) VALUES(?,?,?,'pending',?) ON CONFLICT(hash) DO NOTHING")
       .bind(hash,info.kind,info.bytes,Date.now()).run();
-    if(reserved.meta.changes!==1){
-      current=await read(hash);
-      if(current?.state==='ready'&&current.bytes===info.bytes&&current.kind===info.kind)return {hash,...info,reused:true};
-      throw Error('Asset pending reconciliation; retry after verification');
-    }
+    if(reserved.meta.changes!==1)return reuse(await read(hash));
     // Never release a reservation automatically after ambiguous storage failures:
     // a verified reconciler must handle abandoned reservations and physical objects.
-    const stored=await bucket.put(key,input,{httpMetadata:{contentType:info.mime},customMetadata:{sha256:hash},onlyIf:{etagDoesNotMatch:'*'}});
+    const stored=await bucket.put(key,input,{
+      sha256:hash,
+      httpMetadata:{contentType:info.mime},
+      customMetadata:{sha256:hash},
+      onlyIf:{etagDoesNotMatch:'*'},
+    });
     if(!stored)throw Error('Existing R2 object needs reconciliation');
-    const verified=await bucket.head(key);
-    if(!verified||verified.size!==info.bytes||verified.customMetadata?.sha256!==hash)throw Error('R2 verification failed; reservation retained');
+    verifyObject(await bucket.head(key),hash,info.bytes);
     const done=await db.prepare("UPDATE ldh_asset_object SET state='ready' WHERE hash=? AND state='pending'").bind(hash).run();
     if(done.meta.changes!==1)throw Error('Reservation state changed');
     return {hash,...info,reused:false};
@@ -91,7 +99,12 @@ export function createAssetStore(db,bucket){
       .bind(scope,owner,slot,revision).first();
     if(!found)return null;
     const asset=await bucket.get(assetKey(found.hash));
-    if(!asset||asset.size!==found.bytes||asset.customMetadata?.sha256!==found.hash)throw Error('Asset unavailable or metadata mismatch');
+    try{
+      verifyObject(asset,found.hash,found.bytes);
+    }catch(error){
+      await asset?.body?.cancel().catch(()=>{});
+      throw error;
+    }
     return {asset,...found};
   }
   return {usage,put,link,getForReference};

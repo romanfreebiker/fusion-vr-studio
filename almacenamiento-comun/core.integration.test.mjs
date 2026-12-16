@@ -103,3 +103,35 @@ test('a failed R2 write retains its reservation and prevents publishing a refere
   await assert.rejects(store.link(reference('ldh','concepto'),hash),/LDH_ASSET_NOT_READY/);
   assert.equal(await bucket.head(assetKey(hash)),null);
 });
+
+test('reading and reusing reject other bytes of equal size despite matching custom metadata',async t=>{
+  const {store,bucket,enable}=await fixture(t);
+  const bytes=pdf('original');
+  const mismatched=pdf('alterado');
+  assert.equal(bytes.byteLength,mismatched.byteLength);
+  await enable(10000);
+  const {hash}=await store.put(bytes);
+  const ref=reference('eskala','diseño');
+  await store.link(ref,hash);
+  await bucket.put(assetKey(hash),mismatched,{
+    sha256:await hashAsset(mismatched),
+    customMetadata:{sha256:hash},
+  });
+  await assert.rejects(store.put(bytes),/integrity mismatch/);
+  await assert.rejects(store.getForReference(ref),/integrity mismatch/);
+  await bucket.delete(assetKey(hash));
+  await assert.rejects(store.put(bytes),/integrity mismatch/);
+  await assert.rejects(store.getForReference(ref),/integrity mismatch/);
+  assert.equal((await store.usage()).bytes,bytes.byteLength);
+});
+
+test('a same-size preexisting object without native checksum cannot be promoted',async t=>{
+  const {store,bucket,enable}=await fixture(t);
+  const bytes=pdf('montaje');
+  const hash=await hashAsset(bytes);
+  await enable(10000);
+  await bucket.put(assetKey(hash),bytes,{customMetadata:{sha256:hash}});
+  await assert.rejects(store.put(bytes),/Existing R2 object needs reconciliation/);
+  await assert.rejects(store.link(reference('ldh','concepto'),hash),/LDH_ASSET_NOT_READY/);
+  assert.equal((await store.usage()).bytes,bytes.byteLength);
+});

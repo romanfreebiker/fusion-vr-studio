@@ -26,3 +26,8 @@ Fecha/hora, estado (PENDIENTE / EN CURSO / VERIFICADO / BLOQUEADO), objetivo inm
 ## 16/12/2026 05:48 UTC — EN CURSO — Integridad de los objetos R2
 - ESKALA `desarrollo-almacenamiento-comun-r1`, punto de retorno `5d17891`. Antes del cambio, `core.mjs` solo comprueba tamaño y metadato personalizado SHA-256; reutiliza un objeto `ready` sin consultar R2. Una carga/sustitución defectuosa de igual tamaño puede pasar esa verificación.
 - Archivos previstos: `core.mjs` y `core.integration.test.mjs`. Enviar SHA-256 como checksum nativo de R2, comprobar el devuelto al leer y reutilizar y mantener la reserva si falla la comprobación. Validar rechazo de bytes sustituidos de igual tamaño y de un objeto ausente. Ningún acceso a Cloudflare ni mutación de recursos. Reversión mediante revert del commit de integridad. Próxima comprobación: pruebas completas con el emulador y sincronización del resultado.
+
+## 16/12/2026 05:49 UTC — VERIFICADO EN LOCAL — Checksum SHA-256 de R2
+- `npm test` pasó 11 de 11. El núcleo pide a R2 validar SHA-256 al escribir y comprueba su checksum nativo antes de marcar `ready`, leer o reutilizar. Un objeto sustituido por bytes distintos del mismo tamaño falla incluso si conserva el metadato personalizado. Un objeto ausente tampoco se reutiliza. Un objeto previo sin checksum no se promociona y conserva su reserva.
+- Miniflare con datos sintéticos. Sin cambios de infraestructura ni pruebas en la cuenta. Las referencias Git y la indisponibilidad de acceso de Cloudflare siguen como en el paso anterior.
+- Próxima tarea local: recuperar una escritura R2 confirmada por checksum cuando se interrumpe la actualización de D1. Reversión mediante revert del commit de integridad en desarrollo.
