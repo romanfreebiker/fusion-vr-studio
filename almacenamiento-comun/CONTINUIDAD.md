@@ -31,3 +31,7 @@ Fecha/hora, estado (PENDIENTE / EN CURSO / VERIFICADO / BLOQUEADO), objetivo inm
 - `npm test` pasó 11 de 11. El núcleo pide a R2 validar SHA-256 al escribir y comprueba su checksum nativo antes de marcar `ready`, leer o reutilizar. Un objeto sustituido por bytes distintos del mismo tamaño falla incluso si conserva el metadato personalizado. Un objeto ausente tampoco se reutiliza. Un objeto previo sin checksum no se promociona y conserva su reserva.
 - Miniflare con datos sintéticos. Sin cambios de infraestructura ni pruebas en la cuenta. Las referencias Git y la indisponibilidad de acceso de Cloudflare siguen como en el paso anterior.
 - Próxima tarea local: recuperar una escritura R2 confirmada por checksum cuando se interrumpe la actualización de D1. Reversión mediante revert del commit de integridad en desarrollo.
+
+## 16/12/2026 05:50 UTC — EN CURSO — Recuperar escrituras R2 interrumpidas
+- ESKALA `desarrollo-almacenamiento-comun-r1`, punto de retorno `d324e9a`. Archivos previstos: `core.mjs` y `core.integration.test.mjs`. Una interrupción entre R2 y D1 puede dejar un objeto válido reservado en `pending`.
+- Añadir reconciliación interna y explícita por hash, sin rutas ni limpieza. Promover únicamente si el tamaño y ambos SHA-256 coinciden. Dejar intactos los casos sin objeto o con integridad incorrecta. Simular pérdida de confirmación y dos reintentos concurrentes. No se toca ninguna cuenta ni dato real. Reversión mediante revert del commit de reconciliación. Próxima comprobación: pruebas y confirmación de los cambios en GitHub.
