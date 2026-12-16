@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-16T10:15:41.223Z",
+  "actualizado": "2026-12-16T10:16:15.303Z",
   "modelos": [
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
@@ -22,16 +22,6 @@
       "bytes": 932040,
       "fecha": "2026-12-15T05:36:21.325Z",
       "tienePlanos": true
-    },
-    {
-      "id": "puerta-zona-generador-despiece-pletinas-mx7kfq0w",
-      "nombre": "puerta zona generador despiece pletinas",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/puerta-zona-generador-despiece-pletinas-mx7kfq0w.glb",
-      "miniatura": "miniaturas/puerta-zona-generador-despiece-pletinas-mx7kfq0w.jpg",
-      "bytes": 1001184,
-      "fecha": "2026-12-03T13:03:43.436Z"
     },
     {
       "id": "mesa-empaquetado-completa-mx7jtcne",
