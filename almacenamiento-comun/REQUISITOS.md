@@ -26,3 +26,9 @@ Estado: desarrollo aislado; no desplegado ni autorizado para producción.
 
 ## Bloqueos actuales
 No hay acceso de administración Cloudflare ni verificación de facturación a través del conector de esta sesión. El código de la rama no se publica en producción. No se ha tocado D1/Firestore/R2 ni datos reales. El uso total y las cuotas de cuenta deben verificarse antes de activar escrituras. No crear un bucket público.
+
+## Cambio de secuencia aprobado — 16/12/2026
+- Se prioriza la integración funcional de addon J97 (copia de desarrollo), Configuración LDH, ESKALA y visor, antes de resolver OAuth Drive o activar R2. Se mantienen todos los requisitos funcionales y de seguridad anteriores.
+- Pruebas locales con datos ficticios primero; almacenamiento existente de ESKALA como opción transitoria aislada, solo tras verificar capacidad y autorización de publicación (repositorios públicos). Máximo cinco diseños y 100 MB adicionales acumulados, incluyendo revisiones y auxiliares; detener cargas si no puede verificarse el límite. No subir datos reales ni binarios a Firestore. No cambiar producción.
+- Identificadores y referencias independientes del proveedor, deduplicación SHA-256 y migración verificada a R2 privado obligatoria antes de generalizar el uso. Mantener planos originales de Drive y no activar gastos. La conexión de ChatGPT con Drive no es requisito para desarrollar la integración.
+- Orden inmediato: inspeccionar ramas y addon estable, adaptar envíos diferenciados, recepción de planos y GLB opcional en Configuración, visor bajo demanda, consulta en OT y terminales. Probar cada paso y registrar continuidad antes y después. Los pasos de almacenamiento remoto quedan pendientes de capacidad y autorización verificadas.
