@@ -1,0 +1,14 @@
+# CONTINUIDAD — LDH / ESKALA
+Actualizado: 16/12/2026. Registro canónico. Actualizar antes y después de cada operación, sin esperar aviso de cuota.
+## Objetivo
+Almacenamiento privado común Cloudflare R2 para planos y GLB de LDH/ESKALA, sin duplicados. Migrar Drive y almacenamiento de ESKALA con verificación, adaptar LDHconnect J97 para ambos destinos, integrar planos y visor 3D en conceptos y consulta en OT/fabricación. Requisitos detallados en REQUISITOS.md.
+## Último punto comprobado
+- Respaldos Git: rama respaldo-20261216-antes-almacenamiento-comun en LDH (4f34149d9c83150f6d09326d85d62a20516052c8), ESKALA (46680061f4aff2e5fc73f120d098598823e796c1) y NEXO (82dceae41b5913885e36951eacab979157ae1397). No son respaldos de datos externos.
+- Desarrollo aislado: desarrollo-almacenamiento-comun-r1 en romanfreebiker/fusion-vr-studio y tallermantenimiento/GESTION-TALLER-V2.
+- ESKALA: núcleo R1 y esquema D1 de reserva de cuota en almacenamiento-comun/. Commit de pruebas 79463b42be1180343c4f84a020af9d4030f0a1ad. 13 comprobaciones básicas ejecutadas y superadas; el entorno no tenía crypto, por lo que las pruebas de hash, D1/R2 reales, concurrencia, integridad, acceso y recuperación siguen pendientes. No hay rutas HTTP ni despliegue. Cargas desactivadas por defecto.
+- LDH: requisitos registrados (d68eea6497771bb1781ba37db0a0e172348ad517). Sin cambios operativos.
+- Addon: J97 aprobado; pendiente de adaptación. Confirmar copia y código actual antes de modificar.
+## Próxima tarea (PENDIENTE)
+Verificar acceso a la cuenta Cloudflare y cuota/facturación de R2. Comprobar si existe ya un bucket ldh-assets para evitar duplicados. No se ha verificado su existencia ni creado por esta sesión. El acceso disponible por GitHub no ofrece administración R2; los workflows existentes están destinados al Worker de IA. No activar gastos sin autorización. Preparar almacenamiento Standard privado y entorno de pruebas D1 separado, con escrituras desactivadas hasta verificar límites y permisos. Si no hay acceso, registrar el bloqueo sin afirmar que se creó ningún recurso.
+## Plantilla de actualización
+Fecha/hora, estado (PENDIENTE / EN CURSO / VERIFICADO / BLOQUEADO), objetivo inmediato, repo/rama/commit, respaldo, recursos y archivos afectados, resultado real, pruebas ejecutadas/pendientes, próximo paso y reversión. Guardar antes y después de cada paso pequeño.
