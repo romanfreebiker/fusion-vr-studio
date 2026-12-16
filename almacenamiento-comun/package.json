@@ -1,0 +1,10 @@
+{
+  "name": "ldh-almacenamiento-comun-r1",
+  "private": true,
+  "scripts": {
+    "test": "node --test core.test.mjs core.integration.test.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261208.1"
+  }
+}
