@@ -1,0 +1,28 @@
+# LDH / ESKALA — Almacenamiento común R1
+Fecha: 16/12/2026. Requisitos acordados con el usuario. Referencia del addon: LDHconnect V32-J97 (estable).
+Estado: desarrollo aislado; no desplegado ni autorizado para producción.
+
+## Objetivo y requisitos no negociables
+- GitHub queda para el código; PDF, GLB, miniaturas y texturas de los modelos irán a R2 privado (clase Standard). Firestore guarda solo datos de negocio y referencias; nunca bytes de archivos.
+- Un solo objeto por contenido SHA-256, incluso cuando se vincula desde varios conceptos o diseños. Identidad de plano, nombre, revisión y orden independientes del objeto físico.
+- LDHconnect conserva la herramienta actual de vinculación de planos en Fusion. Enviar a ESKALA entrega GLB con texturas/pegatinas y planos. Enviar a Configuración entrega materiales, despiece, cortes, geometría de optimización y planos, con GLB opcional activado por defecto. Nada modifica las herramientas aprobadas SIERRA, NESTRA, Despiece y PEGATINAS.
+- Si se envía primero a ESKALA y luego a Configuración (o a la inversa), reutilizar los objetos existentes. No obligar a publicar un diseño en la biblioteca de ESKALA para vincular su 3D a un concepto de LDH.
+- Configuración reutiliza el apartado actual Planos del concepto; recibe PDF de Fusion y carga manual desde PC, permite renombrar, ordenar, consultar/imprimir, revisar, quitar y restaurar. Botón VER 3D con visor ESKALA reutilizado; cargar únicamente cuando se abre. Mantener pegatinas/texturas.
+- Cálculo conserva consulta de planos; incorporar consulta de planos y 3D en Agenda, Fabricación y terminales pertinentes, también para conceptos compuestos y variables; distinguir la partida y su revisión. No cambiar una revisión de fabricación en curso silenciosamente.
+- Conservar permisos de Central, Dirección, operarios y terceros. Toda lectura se autoriza por vinculación y alcance (no por conocer un hash). No exponer un bucket público ni credenciales en HTML/JavaScript o Fusion. Revocar acceso al eliminar la vinculación autorizada; no eliminar físicamente si otra vinculación, revisión protegida o papelera sigue usando el objeto.
+- Migrar desde Drive a R2 por lotes, sin descarga manual: preservar nombre, concepto, orden, identidad y originales, detectar duplicados, comprobar hash/tamaño y apertura, registrar fallos y reintentar. No borrar Drive ni retirar sus campos hasta verificar todas las migraciones. Después retirar la dependencia de Drive para planos. Migrar también PDFs D1 de ESKALA y GLBs/miniaturas GitHub con verificación y posibilidad de reversión. No reescribir historial Git.
+- Papelera y eliminación controlada de huérfanos; plazo de retención por acordar. La limpieza física permanece desactivada hasta verificar referencias cruzadas y aprobar política; no eliminar revisiones activas.
+- Capacidad de referencia R2 Standard: 10 GB-mes gratuitos de cuenta, 1 millón operaciones clase A, 10 millones B. No activar servicios de pago sin autorización. Aviso 7 GB; aviso reforzado 8,5 GB; bloqueo preventivo a 9 GB (bytes decimales) o antes según uso de otros buckets y operaciones. Mantener siempre las lecturas y funciones de negocio dentro de sus límites; no garantizar gratuidad global basándose solo en el tamaño del bucket.
+- Actualización automática al abrir módulos (norma R34/R35). Sin recargas durante ediciones, sin borrar datos ni sesiones. Android, iPhone, PC. Sin intervención manual rutinaria.
+
+## Secuencia de implantación
+1. Respaldos: ramas respaldo-20261216-antes-almacenamiento-comun en LDH, ESKALA, NEXO; J97 intacto. Ramas de desarrollo independientes. Antes de migrar datos reales, exportar referencias y metadatos de Firestore/D1, inventario de R2 y catálogo y comprobar restauración.
+2. Núcleo de almacenamiento privado por hash y control de cuota con reserva atómica D1. R1 no tiene endpoints públicos, migración, borrado automático ni cambios de interfaces. Es una primera pieza verificable, no un servicio operativo.
+3. Activar R2 privado Standard y base de metadatos de pruebas, comprobar consumo y coste de cuenta, autenticar acceso de LDH/ESKALA con reglas de servidor y pruebas de permisos. Pruebas de fallo, concurrencia, integridad, cuotas, restauración.
+4. Integrar ESKALA y LDH (doble lectura transitoria, referencias estables); migrar con copia previa y reconciliación. 
+5. Adaptar J97 al envío de Configuración: paquete de materiales + planos + GLB opcional; conservar el transporte local autenticado y evitar introducir secretos.
+6. Visor y planes en conceptos/OT y terminales. Pruebas reales PC y móvil, revisión de rendimiento y permisos.
+7. Tras aprobación y validación de referencias, retirar dependencia de Drive y activar limpieza controlada. Mantener reversión hasta validar.
+
+## Bloqueos actuales
+No hay acceso de administración Cloudflare ni verificación de facturación a través del conector de esta sesión. El código de la rama no se publica en producción. No se ha tocado D1/Firestore/R2 ni datos reales. El uso total y las cuotas de cuenta deben verificarse antes de activar escrituras. No crear un bucket público.
