@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-16T10:16:33.796Z",
+  "actualizado": "2026-12-16T10:16:48.854Z",
   "modelos": [
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
@@ -72,16 +72,6 @@
       "miniatura": "miniaturas/escalera-bascula-mwyk8cuf.jpg",
       "bytes": 4625264,
       "fecha": "2026-11-27T05:48:03.124Z"
-    },
-    {
-      "id": "puerta-zona-generador-mwvotkdj",
-      "nombre": "puerta zona generador",
-      "categoria": "Vallas perimetro naves",
-      "descripcion": "",
-      "archivo": "modelos/puerta-zona-generador-mwvotkdj.glb",
-      "miniatura": "miniaturas/puerta-zona-generador-mwvotkdj.jpg",
-      "bytes": 5489964,
-      "fecha": "2026-11-25T05:33:13.195Z"
     },
     {
       "id": "garaje2-mws3nfb6",
