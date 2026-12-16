@@ -68,7 +68,9 @@ export function createAssetStore(db,bucket){
     return {state:'ready'};
   }
   async function put(input){
-    const info=identifyFile(input),hash=await hashAsset(input),key=assetKey(hash);
+    const info=identifyFile(input);
+    if(bucket.maxUploadBytes!==undefined&&info.bytes>bucket.maxUploadBytes)throw Error('Asset exceeds storage adapter limit');
+    const hash=await hashAsset(input),key=assetKey(hash);
     async function reuse(current){
       if(current?.state!=='ready')throw Error('Asset pending reconciliation; retry after verification');
       if(current.bytes!==info.bytes||current.kind!==info.kind)throw Error('Metadata mismatch');
