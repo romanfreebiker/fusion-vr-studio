@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "actualizado": "2026-12-16T10:17:29.756Z",
+  "actualizado": "2026-12-16T10:19:24.236Z",
   "modelos": [
+    {
+      "id": "aq2-vallas-zona-generador-mxpzai87",
+      "nombre": "AQ2 vallas zona generador",
+      "categoria": "",
+      "descripcion": "",
+      "archivo": "modelos/aq2-vallas-zona-generador-mxpzai87.glb",
+      "miniatura": "miniaturas/aq2-vallas-zona-generador-mxpzai87.jpg",
+      "bytes": 9693764,
+      "fecha": "2026-12-16T10:19:24.236Z"
+    },
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
       "nombre": "zona generador remates faltantes",
