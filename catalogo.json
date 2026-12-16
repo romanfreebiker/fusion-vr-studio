@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-16T10:16:48.854Z",
+  "actualizado": "2026-12-16T10:17:04.466Z",
   "modelos": [
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
@@ -62,16 +62,6 @@
       "miniatura": "miniaturas/escalera-emergencia-falsa-escuadra-olaso-mwyk8nuz.jpg",
       "bytes": 4329592,
       "fecha": "2026-11-27T05:48:16.544Z"
-    },
-    {
-      "id": "escalera-bascula-mwyk8cuf",
-      "nombre": "escalera bascula",
-      "categoria": "Escaleras",
-      "descripcion": "",
-      "archivo": "modelos/escalera-bascula-mwyk8cuf.glb",
-      "miniatura": "miniaturas/escalera-bascula-mwyk8cuf.jpg",
-      "bytes": 4625264,
-      "fecha": "2026-11-27T05:48:03.124Z"
     },
     {
       "id": "garaje2-mws3nfb6",
