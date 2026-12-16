@@ -1,11 +1,5 @@
 {
   "designs": {
-    "escalera-bascula-mwyk8cuf": {
-      "path": "p/mwyk8cuf/196dc0e12d72/",
-      "shortPath": "s/dfw4byjn/",
-      "shortUrl": "https://is.gd/prSNny",
-      "updated": "2026-11-27T05:48:03.124Z"
-    },
     "escalera-bascula-rectificacion-mx375i2g": {
       "path": "p/mx375i2g/97a36cf66dcd/",
       "shortPath": "s/s6rwz5tn/",
@@ -41,24 +35,6 @@
       "shortPath": "s/daiwhnhh/",
       "shortUrl": "https://is.gd/HfdjA8",
       "updated": "2026-12-15T05:36:21.325Z"
-    },
-    "puerta-zona-generador-cerrada-mx2yam6j": {
-      "path": "p/mx2yam6j/72a1dd9fdf25/",
-      "shortPath": "s/okq53h67/",
-      "shortUrl": "https://is.gd/X102Wb",
-      "updated": "2026-11-30T07:32:49.404Z"
-    },
-    "puerta-zona-generador-despiece-pletinas-mx7kfq0w": {
-      "path": "p/mx7kfq0w/826920330832/",
-      "shortPath": "s/qjusamyi/",
-      "shortUrl": "https://is.gd/X71fN5",
-      "updated": "2026-12-03T13:03:43.436Z"
-    },
-    "puerta-zona-generador-mwvotkdj": {
-      "path": "p/mwvotkdj/cac8fd175516/",
-      "shortPath": "s/zlep2f2v/",
-      "shortUrl": "https://is.gd/mqwWWB",
-      "updated": "2026-11-25T05:33:13.195Z"
     },
     "zona-generador-remates-faltantes-mxoog0sl": {
       "path": "p/mxoog0sl/63fdac2e5336/",
