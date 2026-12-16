@@ -135,3 +135,51 @@ test('a same-size preexisting object without native checksum cannot be promoted'
   await assert.rejects(store.link(reference('ldh','concepto'),hash),/LDH_ASSET_NOT_READY/);
   assert.equal((await store.usage()).bytes,bytes.byteLength);
 });
+
+test('reconciliation recovers an acknowledged R2 write after D1 was left pending',async t=>{
+  const {db,bucket,store,enable}=await fixture(t);
+  const bytes=pdf('confirmación ambigua');
+  const hash=await hashAsset(bytes);
+  const ref=reference('ldh','concepto');
+  await enable(bytes.byteLength);
+  const interrupted=createAssetStore(db,{
+    put:async(...args)=>{
+      await bucket.put(...args);
+      throw Error('Se perdió la respuesta de R2');
+    },
+    head:key=>bucket.head(key),
+    get:key=>bucket.get(key),
+  });
+  await assert.rejects(interrupted.put(bytes),/Se perdió la respuesta/);
+  await assert.rejects(store.link(ref,hash),/LDH_ASSET_NOT_READY/);
+  const outcomes=await Promise.all([store.reconcile(hash),store.reconcile(hash)]);
+  assert.deepEqual(outcomes,[{state:'ready'},{state:'ready'}]);
+  assert.equal((await store.put(bytes)).reused,true);
+  await store.link(ref,hash);
+  assert.deepEqual(await (await store.getForReference(ref)).asset.arrayBuffer(),bytes);
+  assert.equal((await bucket.list()).objects.length,1);
+  assert.equal((await store.usage()).bytes,bytes.byteLength);
+});
+
+test('reconciliation preserves missing or invalid reservations and ignores untracked objects',async t=>{
+  const {db,bucket,store,enable}=await fixture(t);
+  const bytes=pdf('original');
+  const badBytes=pdf('alterado');
+  const hash=await hashAsset(bytes);
+  const otherHash=await hashAsset(badBytes);
+  await enable(bytes.byteLength);
+  const interrupted=createAssetStore(db,{
+    put:async()=>{throw Error('Fallo R2 simulado');},
+    head:key=>bucket.head(key),
+    get:key=>bucket.get(key),
+  });
+  await assert.rejects(interrupted.put(bytes),/Fallo R2 simulado/);
+  assert.deepEqual(await store.reconcile(hash),{state:'pending',reason:'missing'});
+  await bucket.put(assetKey(hash),badBytes,{sha256:otherHash,customMetadata:{sha256:hash}});
+  await assert.rejects(store.reconcile(hash),/integrity mismatch/);
+  await bucket.put(assetKey(otherHash),badBytes,{sha256:otherHash,customMetadata:{sha256:otherHash}});
+  assert.deepEqual(await store.reconcile(otherHash),{state:'untracked'});
+  await assert.rejects(store.link(reference('ldh','concepto'),hash),/LDH_ASSET_NOT_READY/);
+  assert.equal((await bucket.list()).objects.length,2);
+  assert.equal((await store.usage()).bytes,bytes.byteLength);
+});

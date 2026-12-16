@@ -52,6 +52,21 @@ export function createAssetStore(db,bucket){
     const limit=Number(policy?.max_bytes||0);
     return {bytes,limit,uploadsEnabled:policy?.uploads_enabled===1,level:usageLevel(bytes,limit)};
   }
+  async function markReady(hash){
+    const done=await db.prepare("UPDATE ldh_asset_object SET state='ready' WHERE hash=? AND state='pending'").bind(hash).run();
+    if(done.meta.changes!==1&&(await read(hash))?.state!=='ready')throw Error('Reservation state changed');
+  }
+  async function reconcile(hash){
+    // Internal operator action. Untracked objects are never adopted or deleted.
+    const key=assetKey(hash);
+    const reservation=await read(hash);
+    if(!reservation)return {state:'untracked'};
+    const object=await bucket.head(key);
+    if(!object&&reservation.state==='pending')return {state:'pending',reason:'missing'};
+    verifyObject(object,hash,reservation.bytes);
+    if(reservation.state==='pending')await markReady(hash);
+    return {state:'ready'};
+  }
   async function put(input){
     const info=identifyFile(input),hash=await hashAsset(input),key=assetKey(hash);
     async function reuse(current){
@@ -76,8 +91,7 @@ export function createAssetStore(db,bucket){
     });
     if(!stored)throw Error('Existing R2 object needs reconciliation');
     verifyObject(await bucket.head(key),hash,info.bytes);
-    const done=await db.prepare("UPDATE ldh_asset_object SET state='ready' WHERE hash=? AND state='pending'").bind(hash).run();
-    if(done.meta.changes!==1)throw Error('Reservation state changed');
+    await markReady(hash);
     return {hash,...info,reused:false};
   }
   async function link(ref,hash){
@@ -107,5 +121,5 @@ export function createAssetStore(db,bucket){
     }
     return {asset,...found};
   }
-  return {usage,put,link,getForReference};
+  return {usage,put,link,getForReference,reconcile};
 }
