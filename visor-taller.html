@@ -157,6 +157,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 window.__vrBootStarted=true;
 import * as THREE from 'three';
 import {viewerMenu, setWalkButtonLabel} from './visor-controles.js?v=1';
+import {readSticker,showStickerReading} from './pegatinas-lectura.js?v=206';
 import {createMeasurement,rememberTechnicalSourceColors,freezeProjectionView,measureProjectionFrame} from './medicion.js?v=197';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -258,7 +259,7 @@ if(presentation){
  controls.enabled=true;
  controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;controls.mouseButtons.RIGHT=null;controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
  controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
- const bar=document.createElement('div');bar.id='presentationBar';bar.classList.add('ek-viewer-compact');const buildTag=document.createElement('span');buildTag.className='ek-viewer-build';buildTag.textContent=access==='taller'?'Operarios · R204':'Tablet · R204';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px;opacity:.85';bar.append(buildTag);
+ const bar=document.createElement('div');bar.id='presentationBar';bar.classList.add('ek-viewer-compact');const buildTag=document.createElement('span');buildTag.className='ek-viewer-build';buildTag.textContent=access==='taller'?'Operarios · R206':'Tablet · R206';buildTag.style.cssText='font-size:10px;color:#8fe5ff;padding:3px 6px;opacity:.85';bar.append(buildTag);
  presentationTitle=document.createElement('strong');presentationTitle.textContent='ESKALA Viewer · Presentación';const brand=document.createElement('div');brand.className='eskala-presentation-identity';const brandImg=document.createElement('img');brandImg.src='./assets/eskala-corporativa.webp?v=2';brandImg.alt='ESKALA · Design Beyond the Screen · by Roman · 62 Sesenta y Dos';brand.append(brandImg);bar.append(brand,presentationTitle);
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;bar.append(b);return b;}
  button(access==='tablet'?'Terminal Taller':'Mis trabajos',()=>{const key=location.hash.slice(1);let u;if(access==='tablet'&&params.get('adminTablet')==='1'){u=new URL('tablet-taller.html',location.href);u.searchParams.set('adminTablet','1')}else{u=new URL(access==='tablet'?EskalaTaller.tabletLink(key):EskalaTaller.link(key));if(access!=='tablet'&&params.get('adminWorker'))u.searchParams.set('adminWorker',params.get('adminWorker'))}location.assign(u.href)});
@@ -1305,20 +1306,8 @@ function clearMeasures(){measurement.clearMeasures()}
 function hideMeasureHover(){measurement.hideMeasureHover()}
 function setTechnicalMode(active){measurement.setTechnicalMode(active)}
 let model, distance=4, vrStartDistance=1.5, height=2, generation=0, lastTime=0, canTurn=true, smoothTurnAxis=0;
- // R203: read LDH decals as real text, independently of measuring/collision.
- function stickerText(object){
-   const explicit=object.userData?.ldhStickerText;
-   if(typeof explicit==='string'&&explicit.trim())return explicit.trim();
-   const original=object.userData?.name;
-   if(typeof original==='string'){
-     const match=/^LDH PEGATINA\s*\|\s*(.*?)\s*\|\s*Amarillo\s*\|/i.exec(original);
-     if(match&&match[1].trim())return match[1].trim();
-     const generic=/^LDH PEGATINA\s*\|\s*(.*?)\s*\|\s*[^|]+\s*\|\s*[\d.,]+x[\d.,]+\s*\|/i.exec(original);
-     if(generic&&generic[1].trim())return generic[1].trim();
-   }
-   const match=/^LDH[_ ]PEGATINA[_ ]*\|[_ ]*(.*?)[_ ]*\|[_ ]*[^|]+[_ ]*\|/i.exec(object.name||'');
-   return match?match[1].replace(/_/g,' ').trim():'';
- }
+ // R206: decode J99 line breaks and preserve the original decal palette.
+ function stickerText(object){return readSticker(object).text;}
  const stickerReader=(()=>{
    const canvas=renderer.domElement, ray=new THREE.Raycaster(), point=new THREE.Vector2();
    const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), outline=document.createElementNS(ns,'polygon');
@@ -1365,7 +1354,7 @@ let model, distance=4, vrStartDistance=1.5, height=2, generation=0, lastTime=0, 
      }
      if(!hit){clear();return}
      if(selected===hit.object){clear();return}
-     selected=hit.object;value.textContent=stickerText(selected);card.style.display='block';frame();
+     selected=hit.object;if(!showStickerReading({card,label,value},selected)){clear();return}frame();
    }
    close.addEventListener('click',clear);
    // Observe on capture so existing touch/orbit/measurement handlers remain intact.
