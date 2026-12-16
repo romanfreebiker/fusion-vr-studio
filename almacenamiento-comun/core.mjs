@@ -1,0 +1,98 @@
+// Internal storage primitive for R1 staging. No HTTP routes or public URLs.
+// Caller MUST enforce authenticated scope/owner permissions before invoking any method.
+// D1 schema must be installed separately, uploads disabled by default.
+export const LIMITS=Object.freeze({warn:7000000000,critical:8500000000,hard:9000000000,pdf:12*1024*1024,glb:75*1024*1024});
+export function usageLevel(bytes,limit=LIMITS.hard){
+  if(!Number.isSafeInteger(bytes)||bytes<0||!Number.isSafeInteger(limit)||limit<0||limit>LIMITS.hard)throw Error('Invalid quota');
+  if(bytes>=limit)return 'blocked';
+  if(bytes>=LIMITS.critical)return 'critical';
+  if(bytes>=LIMITS.warn)return 'warning';
+  return 'normal';
+}
+export function identifyFile(input){
+  if(!(input instanceof ArrayBuffer))throw Error('Expected ArrayBuffer');
+  const bytes=new Uint8Array(input), length=bytes.length;
+  if(length>=6&&bytes[0]===37&&bytes[1]===80&&bytes[2]===68&&bytes[3]===70&&bytes[4]===45){
+    if(length>LIMITS.pdf)throw Error('PDF exceeds 12 MiB');
+    return {kind:'pdf',mime:'application/pdf',bytes:length};
+  }
+  if(length>=20&&bytes[0]===103&&bytes[1]===108&&bytes[2]===84&&bytes[3]===70){
+    const header=new DataView(input);
+    if(header.getUint32(4,true)!==2||header.getUint32(8,true)!==length||length>LIMITS.glb)throw Error('Invalid or oversized GLB');
+    return {kind:'glb',mime:'model/gltf-binary',bytes:length};
+  }
+  throw Error('Unsupported asset');
+}
+export async function hashAsset(input){
+  const digest=await crypto.subtle.digest('SHA-256',input);
+  return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+export function assetKey(hash){
+  if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))throw Error('Invalid hash');
+  return 'ldh-assets/v1/sha256/'+hash;
+}
+const validateRef=({scope,owner,slot,revision,label})=>{
+  if(!['ldh','eskala'].includes(scope)||typeof owner!=='string'||!owner.trim()||owner.length>160||
+    typeof slot!=='string'||!slot.trim()||slot.length>160||!Number.isSafeInteger(revision)||revision<1||
+    typeof label!=='string'||!label.trim()||label.length>160)throw Error('Invalid reference');
+};
+export function createAssetStore(db,bucket){
+  if(!db?.prepare||!bucket?.put||!bucket?.head||!bucket?.get)throw Error('R2 or D1 binding unavailable');
+  const read=hash=>db.prepare('SELECT hash,kind,bytes,state FROM ldh_asset_object WHERE hash=?').bind(hash).first();
+  async function usage(){
+    const row=await db.prepare('SELECT COALESCE(SUM(bytes),0) AS reserved_bytes FROM ldh_asset_object').first();
+    const policy=await db.prepare('SELECT max_bytes,uploads_enabled FROM ldh_asset_policy WHERE id=1').first();
+    const bytes=Number(row?.reserved_bytes||0);
+    const limit=Number(policy?.max_bytes||0);
+    return {bytes,limit,uploadsEnabled:policy?.uploads_enabled===1,level:usageLevel(bytes,limit)};
+  }
+  async function put(input){
+    const info=identifyFile(input),hash=await hashAsset(input),key=assetKey(hash);
+    let current=await read(hash);
+    if(current){
+      if(current.state!=='ready')throw Error('Asset pending reconciliation; retry after verification');
+      if(current.bytes!==info.bytes||current.kind!==info.kind)throw Error('Metadata mismatch');
+      return {hash,...info,reused:true};
+    }
+    // D1 trigger checks quota atomically including all in-flight reservations.
+    const reserved=await db.prepare("INSERT INTO ldh_asset_object(hash,kind,bytes,state,created_ms) VALUES(?,?,?,'pending',?) ON CONFLICT(hash) DO NOTHING")
+      .bind(hash,info.kind,info.bytes,Date.now()).run();
+    if(reserved.meta.changes!==1){
+      current=await read(hash);
+      if(current?.state==='ready'&&current.bytes===info.bytes&&current.kind===info.kind)return {hash,...info,reused:true};
+      throw Error('Asset pending reconciliation; retry after verification');
+    }
+    // Never release a reservation automatically after ambiguous storage failures:
+    // a verified reconciler must handle abandoned reservations and physical objects.
+    const stored=await bucket.put(key,input,{httpMetadata:{contentType:info.mime},customMetadata:{sha256:hash},onlyIf:{etagDoesNotMatch:'*'}});
+    if(!stored)throw Error('Existing R2 object needs reconciliation');
+    const verified=await bucket.head(key);
+    if(!verified||verified.size!==info.bytes||verified.customMetadata?.sha256!==hash)throw Error('R2 verification failed; reservation retained');
+    const done=await db.prepare("UPDATE ldh_asset_object SET state='ready' WHERE hash=? AND state='pending'").bind(hash).run();
+    if(done.meta.changes!==1)throw Error('Reservation state changed');
+    return {hash,...info,reused:false};
+  }
+  async function link(ref,hash){
+    validateRef(ref);assetKey(hash);
+    const {scope,owner,slot,revision,label}=ref;
+    // A revision is immutable. A changed file requires a new revision.
+    await db.prepare('INSERT INTO ldh_asset_reference(scope,owner,slot,revision,hash,label,created_ms) VALUES(?,?,?,?,?,?,?) ON CONFLICT(scope,owner,slot,revision) DO NOTHING')
+      .bind(scope,owner,slot,revision,hash,label,Date.now()).run();
+    const saved=await db.prepare('SELECT hash,label FROM ldh_asset_reference WHERE scope=? AND owner=? AND slot=? AND revision=?')
+      .bind(scope,owner,slot,revision).first();
+    if(saved?.hash!==hash)throw Error('Revision already linked to different content');
+    return saved;
+  }
+  async function getForReference(ref){
+    // Authorization is external and mandatory. Do not expose this method directly as a route.
+    const {scope,owner,slot,revision}=ref;
+    validateRef({...ref,label:'read'});
+    const found=await db.prepare("SELECT o.hash,o.bytes,o.kind FROM ldh_asset_reference r JOIN ldh_asset_object o ON o.hash=r.hash WHERE r.scope=? AND r.owner=? AND r.slot=? AND r.revision=? AND o.state='ready'")
+      .bind(scope,owner,slot,revision).first();
+    if(!found)return null;
+    const asset=await bucket.get(assetKey(found.hash));
+    if(!asset||asset.size!==found.bytes||asset.customMetadata?.sha256!==found.hash)throw Error('Asset unavailable or metadata mismatch');
+    return {asset,...found};
+  }
+  return {usage,put,link,getForReference};
+}
