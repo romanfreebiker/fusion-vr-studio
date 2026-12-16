@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-16T10:17:04.466Z",
+  "actualizado": "2026-12-16T10:17:29.756Z",
   "modelos": [
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
@@ -52,16 +52,6 @@
       "miniatura": "miniaturas/escalera-recta-lateral-interior-mwyk90ue.jpg",
       "bytes": 3872208,
       "fecha": "2026-11-27T05:48:33.596Z"
-    },
-    {
-      "id": "escalera-emergencia-falsa-escuadra-olaso-mwyk8nuz",
-      "nombre": "escalera emergencia falsa escuadra Olaso",
-      "categoria": "Escaleras",
-      "descripcion": "",
-      "archivo": "modelos/escalera-emergencia-falsa-escuadra-olaso-mwyk8nuz.glb",
-      "miniatura": "miniaturas/escalera-emergencia-falsa-escuadra-olaso-mwyk8nuz.jpg",
-      "bytes": 4329592,
-      "fecha": "2026-11-27T05:48:16.544Z"
     },
     {
       "id": "garaje2-mws3nfb6",
