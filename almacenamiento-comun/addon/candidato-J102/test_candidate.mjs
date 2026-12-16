@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {once} from 'node:events';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+const resourceDir=process.env.LDH_CONFIG_PILOT||new URL('../configuracion-fusion-piloto/generated/',import.meta.url).pathname;
+const transferDir=resolve(process.env.LDH_TRANSFER_DIR||new URL('../transferencia/',import.meta.url).pathname);
+const {receiveIntoEditor,makeLoader}=await import(pathToFileURL(resolve(resourceDir,'pilot.mjs')));
+for(const include of [true,false])test('J102 actual embedded Python server to actual LDH editor '+(include?'with 3D':'without 3D'),async t=>{
+  const child=spawn('python3',['fixture_candidate.py',transferDir,...(include?[]:['--no-model'])],{cwd:new URL('.',import.meta.url),stdio:['pipe','pipe','inherit']});
+  const line=createInterface({input:child.stdout});const [first]=await once(line,'line');const data=JSON.parse(first);
+  let result;const finish=async()=>{if(result)return result;const answer=once(line,'line');child.stdin.end('\n');result=JSON.parse((await answer)[0]);if(child.exitCode===null)await once(child,'exit');line.close();return result;};
+  t.after(finish);
+  const html=await (await fetch(data.url.split('#')[0])).text();assert.match(html,/Configuración de Conceptos/);
+  const ids=['cfgListSel','cfgName','cfgVars','cfgFusionDraftStatus','cfgTableEditor','cfgTextEditor'];
+  const nodes=Object.fromEntries(ids.map(k=>[k,{value:'',dataset:{},style:{},textContent:'',focus(){},dispatchEvent(){}}]));
+  const rows=[];const App={state:{concepts:[],variableConceptsV1:[]},addConfigRow:(...args)=>rows.push(args),tableToText(){}};
+  const loader=makeLoader({confirm:()=>true},{getElementById:id=>nodes[id]||null,querySelector:()=>null},App);
+  const draft=await receiveIntoEditor({...data,fetchImpl:(u,o)=>fetch(u,{...o,headers:{Origin:data.origin}})},{load:loader,render:d=>{assert.equal(d.active.length,2);assert.equal(Boolean(d.model),include);}});
+  assert.equal(nodes.cfgName.value,'Prueba ficticia');assert.ok(rows.length);
+  assert.deepEqual(await finish(),{received:true});draft.dispose();
+});
