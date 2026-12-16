@@ -93,3 +93,13 @@ export async function receiveDraft({nonce, port, signal, fetchImpl = globalThis.
   // Existing LDH concept/material/compound validators must run before applying recipe.
   return {manifest, recipe, files};
 }
+
+// Only call after successful receipt AND domain validation. No remote persistence.
+export async function acknowledgeDraft({nonce, port, signal, fetchImpl = globalThis.fetch}) {
+  if (typeof nonce !== 'string' || !idPattern.test(nonce) || !int(port, 1024, 65535)) fail('Enlace de Fusion no válido');
+  const response = await fetchImpl(`http://127.0.0.1:${port}/${nonce}/received`, {
+    method:'POST', mode:'cors', credentials:'omit', cache:'no-store', redirect:'error',
+    referrerPolicy:'no-referrer', targetAddressSpace:'loopback', signal
+  });
+  if (response.status !== 204) fail('No se pudo confirmar la recepción local');
+}

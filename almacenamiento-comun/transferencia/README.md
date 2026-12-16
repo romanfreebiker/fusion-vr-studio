@@ -27,3 +27,13 @@ Fixture sintética; no se llama a Fusion, Firebase, ESKALA, GitHub Pages ni Clou
 1. Recuperar/confirmar `planos.py` instalado. En una copia J99, añadir selección `Incluir 3D` activada y preparar los PDF existentes mediante `linked_plan_files` y `check_plan_files`. Reutilizar `eskala_export_glb` y validar identidad/revisión del documento. Mantener el JSON alternativo vigente para materiales y no simular que incluye archivos.
 2. Conectar un receptor de Configuración de pruebas a este contrato, conservar validación de recetas y mostrar el borrador sin escribir datos de producción. Confirmación al addon solo tras recibir y verificar todos los bytes. Comprobar navegación entre borrador y edición existente.
 3. Implementar persistencia de referencias mediante el núcleo común con almacenamiento aislado, permisos, límites verificables y visor bajo demanda. No publicar los GLB ni PDFs como condición para vincularlos a LDH. Validar deduplicación entre destinos, no solo en un paquete local.
+
+## Receptor piloto local
+`pilot_server.py` sirve la página estática desde un segundo puerto de loopback y una ruta aleatoria. Sin CDN ni acceso a producción. `recipe-validation.mjs` extrae el validador real del editor de Configuración de la rama LDH (commit 7147c135119db34fbc3c38e2f12d30ff32fbfe40), sin ejecutar sus mutaciones del editor. Revisa recetas simples y compuestas, líneas/unidades, cortes y geometría. La página muestra materiales, enlaces temporales PDF (un blob por hash) y constancia de recepción del GLB, no un renderizador 3D. No verifica que los vínculos de Stock existan en la base real. Tras validar el paquete y mostrarlo, el navegador envía un POST vacío a la ruta de acuse; el servidor corta la transferencia, libera sus bytes y mantiene la página local durante un máximo de diez minutos. La recepción no implica guardado. Cualquier fallo deja el paquete sin acuse y caduca automáticamente.
+
+Pruebas ampliadas (incluye las anteriores):
+```sh
+python3 -m unittest -v draft_transfer_test.py pilot_test.py
+node --test draft-receiver.test.mjs pilot.test.mjs
+```
+El piloto se puede comprobar en Fusion con una copia J100, una vez incorporado el botón de prueba. Aún requiere ensayo en navegador real, con y sin planes y 3D, y con un concepto compuesto. No se debe cambiar el flujo habitual de envío para una prueba.

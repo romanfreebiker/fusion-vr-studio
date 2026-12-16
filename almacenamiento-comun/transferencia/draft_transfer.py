@@ -4,7 +4,7 @@ No Fusion imports, browser launch, cloud writes or publication.
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Lock, Thread, Timer
+from threading import Event, Lock, Thread, Timer
 from time import monotonic
 from urllib.parse import urlsplit
 import json
@@ -110,25 +110,28 @@ class LocalTransfer:
         self.expires = monotonic() + ttl
         self.lock = Lock()
         self.closed = False
+        self.received = Event()
         prefix = '/' + self.nonce + '/'
         routes = {'manifest': (json.dumps(manifest, ensure_ascii=False, separators=(',', ':')).encode(), JSON)}
         routes.update({'asset/' + key: value for key, value in assets.items()})
+        self.routes = routes
         owner = self
 
         class Receiver(BaseHTTPRequestHandler):
             def log_message(self, *_):
                 pass
 
+            def allowed(self):
+                return not (owner.closed or owner.received.is_set() or monotonic() >= owner.expires or self.headers.get('Origin') != origin or
+                        self.headers.get('Host') != f'127.0.0.1:{self.server.server_port}' or not self.path.startswith(prefix))
+
             def route(self):
-                if (owner.closed or monotonic() >= owner.expires or self.headers.get('Origin') != origin or
-                        self.headers.get('Host') != f'127.0.0.1:{self.server.server_port}' or not self.path.startswith(prefix)):
-                    return None
-                return routes.get(self.path[len(prefix):])
+                return routes.get(self.path[len(prefix):]) if self.allowed() else None
 
             def reply(self, status, raw, mime):
                 self.send_response(status)
                 self.send_header('Access-Control-Allow-Origin', origin)
-                self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
+                self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
                 self.send_header('Access-Control-Allow-Private-Network', 'true')
                 self.send_header('Cache-Control', 'no-store')
                 self.send_header('Vary', 'Origin')
@@ -139,7 +142,7 @@ class LocalTransfer:
                     self.wfile.write(raw)
 
             def do_OPTIONS(self):
-                if not self.route():
+                if not self.route() and not (self.allowed() and self.path == prefix + 'received'):
                     self.send_error(403)
                 else:
                     self.reply(204, b'', 'text/plain')
@@ -153,6 +156,21 @@ class LocalTransfer:
                     self.reply(200, *route)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
+
+            def do_POST(self):
+                with owner.lock:
+                    accepted = (self.allowed() and self.path == prefix + 'received' and
+                                self.headers.get('Content-Length', '0') == '0' and
+                                self.headers.get('Transfer-Encoding') is None)
+                    if accepted:
+                        owner.received.set()
+                if not accepted:
+                    self.send_error(403)
+                    return
+                try:
+                    self.reply(204, b'', 'text/plain')
+                finally:
+                    Thread(target=owner.close, daemon=True).start()
 
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), Receiver)
         self.server.daemon_threads = True
@@ -171,3 +189,4 @@ class LocalTransfer:
         self.timer.cancel()
         self.server.shutdown()
         self.server.server_close()
+        self.routes.clear()
