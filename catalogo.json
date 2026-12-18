@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-16T10:19:24.236Z",
+  "actualizado": "2026-12-18T05:08:36.605Z",
   "modelos": [
     {
       "id": "aq2-vallas-zona-generador-mxpzai87",
@@ -32,16 +32,6 @@
       "bytes": 932040,
       "fecha": "2026-12-15T05:36:21.325Z",
       "tienePlanos": true
-    },
-    {
-      "id": "mesa-empaquetado-completa-mx7jtcne",
-      "nombre": "mesa empaquetado completa",
-      "categoria": "Mobiliario",
-      "descripcion": "",
-      "archivo": "modelos/mesa-empaquetado-completa-mx7jtcne.glb",
-      "miniatura": "miniaturas/mesa-empaquetado-completa-mx7jtcne.jpg",
-      "bytes": 6962908,
-      "fecha": "2026-12-03T12:46:22.142Z"
     },
     {
       "id": "escalera-bascula-rectificacion-mx375i2g",
