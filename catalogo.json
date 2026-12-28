@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-28T09:04:46.858Z",
+  "actualizado": "2026-12-28T09:04:52.697Z",
   "modelos": [
     {
       "id": "alqueria-2-sec-a-frente-nave-calafat-my71vzsk",
@@ -25,7 +25,7 @@
     {
       "id": "zona-generador-remates-faltantes-mxoog0sl",
       "nombre": "zona generador remates faltantes",
-      "categoria": "Estructuras",
+      "categoria": "Vallas perimetro naves",
       "descripcion": "",
       "archivo": "modelos/zona-generador-remates-faltantes-mxoog0sl.glb",
       "miniatura": "miniaturas/zona-generador-remates-faltantes-mxoog0sl.jpg",
