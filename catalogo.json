@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-28T09:04:52.697Z",
+  "actualizado": "2026-12-28T09:48:51.800Z",
   "modelos": [
     {
       "id": "alqueria-2-sec-a-frente-nave-calafat-my71vzsk",
@@ -31,17 +31,6 @@
       "miniatura": "miniaturas/zona-generador-remates-faltantes-mxoog0sl.jpg",
       "bytes": 41540620,
       "fecha": "2026-12-15T12:28:07.009Z"
-    },
-    {
-      "id": "mesa-plan-6eb5bc87f14f4dbe9709264772f5904b",
-      "nombre": "mesa plan",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/mesa-plan-6eb5bc87f14f4dbe9709264772f5904b.glb",
-      "miniatura": "miniaturas/mesa-plan-6eb5bc87f14f4dbe9709264772f5904b.jpg",
-      "bytes": 932040,
-      "fecha": "2026-12-15T05:36:21.325Z",
-      "tienePlanos": true
     },
     {
       "id": "escalera-bascula-rectificacion-mx375i2g",
