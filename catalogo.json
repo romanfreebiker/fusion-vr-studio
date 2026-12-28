@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-28T09:04:16.946Z",
+  "actualizado": "2026-12-28T09:04:46.858Z",
   "modelos": [
     {
       "id": "alqueria-2-sec-a-frente-nave-calafat-my71vzsk",
@@ -15,7 +15,7 @@
     {
       "id": "aq2-vallas-zona-generador-mxpzai87",
       "nombre": "AQ2 vallas zona generador",
-      "categoria": "",
+      "categoria": "Vallas perimetro naves",
       "descripcion": "",
       "archivo": "modelos/aq2-vallas-zona-generador-mxpzai87.glb",
       "miniatura": "miniaturas/aq2-vallas-zona-generador-mxpzai87.jpg",
