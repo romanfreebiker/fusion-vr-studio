@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-28T09:48:51.800Z",
+  "actualizado": "2026-12-29T06:19:09.428Z",
   "modelos": [
     {
       "id": "alqueria-2-sec-a-frente-nave-calafat-my71vzsk",
@@ -31,16 +31,6 @@
       "miniatura": "miniaturas/zona-generador-remates-faltantes-mxoog0sl.jpg",
       "bytes": 41540620,
       "fecha": "2026-12-15T12:28:07.009Z"
-    },
-    {
-      "id": "escalera-bascula-rectificacion-mx375i2g",
-      "nombre": "escalera bascula rectificacion",
-      "categoria": "",
-      "descripcion": "",
-      "archivo": "modelos/escalera-bascula-rectificacion-mx375i2g.glb",
-      "miniatura": "miniaturas/escalera-bascula-rectificacion-mx375i2g.jpg",
-      "bytes": 771820,
-      "fecha": "2026-11-30T11:40:44.057Z"
     },
     {
       "id": "escalera-recta-lateral-interior-mwyk90ue",
